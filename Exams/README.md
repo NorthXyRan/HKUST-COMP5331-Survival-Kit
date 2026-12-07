@@ -2,13 +2,13 @@
 
 All exam papers and suggested solutions in the semester folders have been cleanly re-typeset at **12pt A4** for convenient reading and printing (handwritten notes, pen marks, scan shadows, blank answer-sheet boxes, and CourseHero/CamScanner watermarks removed).
 
-All 20 untouched source PDFs are preserved verbatim in [`Original/`](Original/).
+All 21 untouched source PDFs are preserved verbatim in [`Original/`](Original/).
 
 ## COMP5331 Final Examinations (2017–2025)
 
 | Semester | Question Paper | Suggested Solution | Notes |
 | --- | --- | --- | --- |
-| **2025 Fall** | [`2025Fall_Exam_Reconstructed.pdf`](2025Fall/2025Fall_Exam_Reconstructed.pdf) (6p) | [`2025Fall_Solution.pdf`](2025Fall/2025Fall_Solution.pdf) (9p) | Reconstructed from official solution + matching HW/past questions; Part B MC stems (Q8–Q15) not recoverable |
+| **2025 Fall** | [`2025Fall_Exam.pdf`](2025Fall/2025Fall_Exam.pdf) (11p) | [`2025Fall_Solution.pdf`](2025Fall/2025Fall_Solution.pdf) (9p) | Re-typeset from scan; student handwriting removed |
 | **2024 Fall** | [`2024Fall_Exam.pdf`](2024Fall/2024Fall_Exam.pdf) (12p) | [`2024Fall_Solution.pdf`](2024Fall/2024Fall_Solution.pdf) (10p) | Re-typeset from phone-photo scan; student handwriting removed |
 | **2023 Fall** | [`2023Fall_Exam_Reconstructed.pdf`](2023Fall/2023Fall_Exam_Reconstructed.pdf) (9p) | [`2023Fall_Solution.pdf`](2023Fall/2023Fall_Solution.pdf) (14p) | Reconstructed from official solution + matching past/in-class questions |
 | **2022 Fall** | [`2022Fall_Exam.pdf`](2022Fall/2022Fall_Exam.pdf) (9p) | [`2022Fall_Solution.pdf`](2022Fall/2022Fall_Solution.pdf) (10p) | Re-typeset from image scan |
@@ -28,20 +28,17 @@ All 20 untouched source PDFs are preserved verbatim in [`Original/`](Original/).
 
 ## Notes on Reconstructed Papers (`_Reconstructed.pdf`)
 
-For **2025 Fall**, **2023 Fall**, **2021 Fall**, and **2017 Fall**, only official answer sheets were originally available. Their question papers were reconstructed to match real exam formatting without in-document commentary:
+For **2023 Fall**, **2021 Fall**, and **2017 Fall**, only official answer sheets were originally available. Their question papers were reconstructed to match real exam formatting without in-document commentary:
 
 - **Verbatim reuses from sister exams / homeworks / in-class exercises**:
-  - **2025 Fall**: Q1 definitions (CSIT5210 HW1 Q2) & Q1(b) FP-tree wording (2021 Spring Q2(a)); Q2 (2026 Fall HW3 Q5 PQ); Q3 (2020 Fall Q8 subspace clustering & entropy); Q4 (SVM formulation with 2025 points); Q6 (2025 Fall HW3 Q2 Data Warehouse `Gain`); Q7 (PageRank `x, y, z` with damping `0.6`).
   - **2023 Fall**: Q1 (2018 Fall Q6 Sticky Sampling `A1` with coin prob `1/2`); Q2 (2020 Fall Q8); Q3 (2022 Fall Q3 SVM); Q4 (2020 Fall Q7 Version B BBN with `y = 2x`); Q5 (2020 Fall Q10 concise dominance graph); Q6(a) (In-class Exercise 1 Apriori dataset), Q6(b) (single-path FP-tree `a:9–b:3–c:2`), Q6(c) (`x, y, z` matrices); Q7 (BIRCH diameter + LOF + dendrogram); Q8 (2024 Fall Q7 directed graph + 1-layer GAT update on `x_a`).
   - **2021 Fall**: Q1 (2019 Fall Q1 Apriori games); Q2 (7-point divisive clustering with group average linkage); Q3 (2024 Fall Q3 dendrogram + DBSCAN + BIRCH radius); Q4 (LOF + `H(X,Y)` proof); Q5 (SVM); Q6 (CSIT5210 Real Q8 / 2024 Fall Q4 BBN); Q7(a)(b) (CSIT5210 Real Q6(a)(b)); Q8 (HW3 Q4 Space-Saving error analysis); Q9 (2024 Fall Q2 14-transaction FP-growth); Q10 (HW3 Q5 categorical skyline preferences).
   - **2017 Fall**: Q1(a) (FP-tree `a:9–b:3–c:2`), Q1(b) (2018 Fall Q1(c) hidden-column binary dataset); Q2(a) (CSIT5210 Real Q5(c) sequential k-means), Q2(b) (4-point agglomerative centroid linkage); Q3 (2020 Fall Q8); Q4 (BIRCH diameter + LOF); Q5 (SVM); Q6 (2019 Fall Q10 sliding-window Space-Saving, 4096 bytes); Q7 (2019 Fall Q7 2D skyline + Hoeffding tree); Q8(a) (`x, y, z` stochastic matrix).
 - **Inferred problem data / wording** (mathematically verified to produce the exact official solution steps and numbers):
-  - **2025 Fall**: Q1(a) specific sets `C`, `M`, `C_c` and Q1(b) FP-tree drawn from the reconstructed transactions; Q5(a) comparison dimensions & Q5(b) Sticky Sampling tail-bound statement.
   - **2023 Fall**: Q6(b) FP-tree `root–a:9–b:3–c:2` reconstructed from itemset frequencies; Q8(e) GAT prompt adapted from 2024 Fall Q7(e) GCN prompt.
   - **2021 Fall**: Q7(c) 5-transaction table (`a,b,d / a,d / b,d / c,d / a,e`) constructed to yield the exact FP-tree and conditional FP-tree in the solution; Q10 final prompt sentence asking for the closed-form expression of `SKY(P_{a<b})` and its proof.
   - **2017 Fall**: Q1(a) FP-tree `root–a:9–b:3–c:2`.
 - **Unrecoverable items** (marked `[... not shown in this version.]`):
-  - **2025 Fall Part B (Q8–Q15)**: 8 multiple-choice question stems (official answers `D, E, E, C, B, B, B, C` are in `2025Fall_Solution.pdf`).
   - **2017 Fall Q8(b)**: sub-parts `(i) 9`, `(ii) 9`, `(iii) unknown/undefined` lack sufficient context in the answer sheet to reconstruct the question stem reliably.
 
 ## Known Typos in Official Originals (Kept As-Is in Solutions)
