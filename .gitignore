@@ -3,6 +3,7 @@
 !/.gitignore
 !/README.md
 !/Hw/
+!/Inclass/
 !/Slides/
 !/Exams/
 
@@ -20,10 +21,17 @@
 !/Slides/README.md
 /Slides/otherClustering.pptx
 
+# In-class exercises and worked solutions, grouped by semester.
+/Inclass/**
+!/Inclass/**/
+!/Inclass/**/*.pdf
+!/Inclass/**/README.md
+
 # Past-exam PDFs, either here or in a semester subfolder.
 /Exams/**
 !/Exams/**/
 !/Exams/**/*.pdf
+!/Exams/**/README.md
 
 # Finder metadata and Office lock files are always local.
 .DS_Store
