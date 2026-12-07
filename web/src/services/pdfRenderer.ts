@@ -1,0 +1,105 @@
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+
+const docCache = new Map<string, Promise<pdfjsLib.PDFDocumentProxy>>();
+const bitmapCache = new Map<string, string>();
+const MAX_BITMAP_CACHE = 56;
+
+export function resolveAssetUrl(relPath: string): string {
+  const clean = relPath.replace(/^\/+/, '');
+  return `./${clean.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+export function loadPdfDocument(relPath: string): Promise<pdfjsLib.PDFDocumentProxy> {
+  const url = resolveAssetUrl(relPath);
+  const existing = docCache.get(url);
+  if (existing) return existing;
+
+  const promise = pdfjsLib.getDocument({
+    url,
+    cMapPacked: true,
+  }).promise;
+
+  promise.catch(() => {
+    docCache.delete(url);
+  });
+
+  docCache.set(url, promise);
+  return promise;
+}
+
+function setCachedBitmap(key: string, dataUrl: string): void {
+  if (bitmapCache.has(key)) {
+    bitmapCache.delete(key);
+  } else if (bitmapCache.size >= MAX_BITMAP_CACHE) {
+    const oldest = bitmapCache.keys().next().value;
+    if (oldest) bitmapCache.delete(oldest);
+  }
+  bitmapCache.set(key, dataUrl);
+}
+
+export async function renderPdfPageToDataUrl(
+  relPath: string,
+  pageNumber: number,
+  targetPixelWidth: number
+): Promise<{ dataUrl: string; pageCount: number; width: number; height: number }> {
+  const doc = await loadPdfDocument(relPath);
+  const clampedPage = Math.max(1, Math.min(doc.numPages, pageNumber));
+  const quantizedWidth = Math.max(640, Math.min(2400, Math.round(targetPixelWidth / 160) * 160));
+  const cacheKey = `${relPath}::${clampedPage}::${quantizedWidth}`;
+
+  const page = await doc.getPage(clampedPage);
+  const baseViewport = page.getViewport({ scale: 1 });
+  const scale = quantizedWidth / baseViewport.width;
+  const viewport = page.getViewport({ scale });
+
+  const cached = bitmapCache.get(cacheKey);
+  if (cached) {
+    return {
+      dataUrl: cached,
+      pageCount: doc.numPages,
+      width: baseViewport.width,
+      height: baseViewport.height,
+    };
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) {
+    throw new Error('Canvas 2D context unavailable');
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  await page.render({
+    canvasContext: ctx,
+    viewport,
+  }).promise;
+
+  const dataUrl = canvas.toDataURL('image/webp', 0.9);
+  setCachedBitmap(cacheKey, dataUrl);
+
+  return {
+    dataUrl,
+    pageCount: doc.numPages,
+    width: baseViewport.width,
+    height: baseViewport.height,
+  };
+}
+
+export function warmAdjacentPages(relPath: string, centerPage: number, targetPixelWidth: number): void {
+  loadPdfDocument(relPath)
+    .then((doc) => {
+      const neighbors = [centerPage + 1, centerPage - 1, centerPage + 2];
+      for (const p of neighbors) {
+        if (p >= 1 && p <= doc.numPages) {
+          renderPdfPageToDataUrl(relPath, p, targetPixelWidth).catch(() => {});
+        }
+      }
+    })
+    .catch(() => {});
+}

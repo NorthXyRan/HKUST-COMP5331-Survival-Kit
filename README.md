@@ -6,6 +6,8 @@ Instructor: [Prof. Raymond Chi-Wing Wong](http://www.cse.ust.hk/~raywong)
 
 📌 **Hope this can help you, wish everyone a smooth pass in the final exam. ^ ^**
 
+🌐 **Interactive Study Portal (GitHub Pages):** [https://northxyran.github.io/HKUST-COMP5331-Survival-Kit/](https://northxyran.github.io/HKUST-COMP5331-Survival-Kit/) — explore the D3 course & past-paper **Explorer** (`Total overview`, `By topic`, `By year`), structured **Paper Archive** (`217` indexed questions across `42` papers with a wide resizable high-resolution Question/Solution PDF reader), and **Lecture Slides** viewer (`←`/`→` page switching + `↑`/`↓` intra-slide animation steps; `cd web && npm install && npm run dev` to run locally).
+
 ## Course Materials
 
 | Location | Contents |

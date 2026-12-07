@@ -2,10 +2,19 @@
 /*
 !/.gitignore
 !/README.md
+!/.github/
+!/web/
 !/Hw/
 !/Inclass/
 !/Slides/
 !/Exams/
+
+# GitHub Pages web application and deployment workflow.
+!/.github/**
+!/web/**
+/web/node_modules/
+/web/dist/
+/web/.vite/
 
 # Homework: original question papers and reference solutions, grouped by semester.
 /Hw/**
