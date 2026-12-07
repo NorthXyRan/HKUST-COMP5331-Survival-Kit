@@ -37,6 +37,52 @@
   white-space: nowrap;
 }
 
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.github-repo-link {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition:
+    color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 150ms var(--ease-spring),
+    box-shadow 160ms var(--ease-out);
+}
+
+.github-repo-link:hover {
+  color: var(--ink);
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
+  transform: translateY(-0.5px);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.07);
+}
+
+.github-repo-link:active {
+  transform: translateY(0) scale(0.96);
+  box-shadow: none;
+}
+
+.github-repo-link:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
 /* Main workspace split layout */
 body.is-resizing-pane,
 body.is-resizing-pane * {
@@ -634,6 +680,14 @@ body.is-resizing-pane * {
 
   .brand-subtitle {
     display: none;
+  }
+
+  .topbar-right {
+    display: contents;
+  }
+
+  .github-repo-link {
+    order: 1;
   }
 
   .nav-tabs {

@@ -7,6 +7,9 @@ import {
   navigateToSlide,
 } from '../state/router';
 import { enhanceSlidingPills } from './slidingPill';
+import { icons } from './icons';
+
+const GITHUB_REPO_URL = 'https://github.com/NorthXyRan/HKUST-COMP5331-Survival-Kit';
 
 export function buildTopbarHtml(): string {
   return `
@@ -28,16 +31,29 @@ export function buildTopbarHtml(): string {
         </button>
       </nav>
 
-      <div class="global-search-wrap">
-        <input
-          id="global-search-input"
-          class="global-search-input"
-          type="search"
-          placeholder="Search topics, slides, or questions (/)"
-          autocomplete="off"
-          aria-label="Search topics, slides, or past questions"
-        />
-        <div id="global-search-dropdown" class="search-dropdown" hidden></div>
+      <div class="topbar-right">
+        <div class="global-search-wrap">
+          <input
+            id="global-search-input"
+            class="global-search-input"
+            type="search"
+            placeholder="Search topics, slides, or questions (/)"
+            autocomplete="off"
+            aria-label="Search topics, slides, or past questions"
+          />
+          <div id="global-search-dropdown" class="search-dropdown" hidden></div>
+        </div>
+
+        <a
+          class="github-repo-link"
+          href="${GITHUB_REPO_URL}"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="View source repository on GitHub"
+          title="View on GitHub"
+        >
+          ${icons.github}
+        </a>
       </div>
     </header>
   `;
