@@ -126,7 +126,8 @@ export interface QuestionItem {
   topicIds: string[];
   primaryTopicId: string;
   slideLinks: SlideRange[];
-  subparts: QuestionSubpart[];
+  /** Kept in courseData.json but stripped from the browser bundle (see vite.config.ts). */
+  subparts?: QuestionSubpart[];
   summary: string;
   errata: string | null;
 }

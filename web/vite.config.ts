@@ -81,9 +81,32 @@ function repoMaterialsPlugin(): Plugin {
   };
 }
 
+// Fields that live in courseData.json for authoring/validation but no view reads.
+// Dropping them from the browser bundle cuts the course-data chunk by ~25%.
+const RUNTIME_OMITTED_QUESTION_FIELDS = ['subparts'];
+
+function slimCourseDataPlugin(): Plugin {
+  return {
+    name: 'comp5331-slim-course-data',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.split('?')[0].endsWith('src/data/courseData.json')) return null;
+      const data = JSON.parse(code);
+      for (const q of data.questions ?? []) {
+        for (const field of RUNTIME_OMITTED_QUESTION_FIELDS) delete q[field];
+      }
+      return { code: JSON.stringify(data), map: null };
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [repoMaterialsPlugin()],
+  plugins: [slimCourseDataPlugin(), repoMaterialsPlugin()],
+  // Emit JSON as JSON.parse('...'), which browsers parse faster than an object literal.
+  json: {
+    stringify: true,
+  },
   server: {
     port: 5173,
     fs: {

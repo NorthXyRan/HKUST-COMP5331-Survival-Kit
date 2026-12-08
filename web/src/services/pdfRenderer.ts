@@ -1,7 +1,31 @@
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+type PdfJs = typeof import('pdfjs-dist');
+
+// PDF.js (~110 KB gzip) is loaded on first PDF use instead of on page load,
+// so the Explorer graph paints without waiting for it.
+let pdfjsPromise: Promise<PdfJs> | null = null;
+
+function getPdfJs(): Promise<PdfJs> {
+  if (!pdfjsPromise) {
+    pdfjsPromise = Promise.all([
+      import('pdfjs-dist'),
+      import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+    ]).then(([lib, worker]) => {
+      lib.GlobalWorkerOptions.workerSrc = worker.default;
+      return lib;
+    });
+    pdfjsPromise.catch(() => {
+      pdfjsPromise = null;
+    });
+  }
+  return pdfjsPromise;
+}
+
+/** Warm the PDF engine in the background once the first screen is idle. */
+export function preloadPdfEngine(): void {
+  getPdfJs().catch(() => {});
+}
 
 export interface PdfPageSize {
   width: number;
@@ -13,7 +37,7 @@ export interface PdfDocGeometry {
   pages: PdfPageSize[];
 }
 
-const docCache = new Map<string, Promise<pdfjsLib.PDFDocumentProxy>>();
+const docCache = new Map<string, Promise<PDFDocumentProxy>>();
 const geomCache = new Map<string, Promise<PdfDocGeometry>>();
 const bitmapCache = new Map<string, string>();
 const MAX_BITMAP_CACHE = 48;
@@ -25,15 +49,18 @@ export function resolveAssetUrl(relPath: string): string {
   return `./${clean.split('/').map(encodeURIComponent).join('/')}`;
 }
 
-export function loadPdfDocument(relPath: string): Promise<pdfjsLib.PDFDocumentProxy> {
+export function loadPdfDocument(relPath: string): Promise<PDFDocumentProxy> {
   const url = resolveAssetUrl(relPath);
   const existing = docCache.get(url);
   if (existing) return existing;
 
-  const promise = pdfjsLib.getDocument({
-    url,
-    cMapPacked: true,
-  }).promise;
+  const promise = getPdfJs().then(
+    (pdfjsLib) =>
+      pdfjsLib.getDocument({
+        url,
+        cMapPacked: true,
+      }).promise
+  );
 
   promise.catch(() => {
     docCache.delete(url);
@@ -76,7 +103,7 @@ export async function mountPdfPageTextLayer(
   updateScale: (nextScale: number) => void;
   cancel: () => void;
 }> {
-  const doc = await loadPdfDocument(relPath);
+  const [pdfjsLib, doc] = await Promise.all([getPdfJs(), loadPdfDocument(relPath)]);
   const clampedPage = Math.max(1, Math.min(doc.numPages, pageNumber));
   const page = await doc.getPage(clampedPage);
 

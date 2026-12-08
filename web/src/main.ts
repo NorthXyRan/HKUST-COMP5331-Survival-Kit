@@ -13,6 +13,7 @@ import {
 import { renderExplorerView } from './views/explorerView';
 import { renderArchiveView } from './views/archiveView';
 import { handleSlidesKeydown, renderSlidesView } from './views/slidesView';
+import { preloadPdfEngine } from './services/pdfRenderer';
 
 let shellInitialized = false;
 let lastRenderedView: PrimaryView | null = null;
@@ -79,3 +80,7 @@ window.addEventListener('hashchange', () => {
 subscribeAppRender(renderApp);
 syncStateFromHash();
 renderApp();
+
+// Fetch PDF.js after the first screen has painted, so opening a PDF later is instant.
+const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
+idle(() => preloadPdfEngine());
