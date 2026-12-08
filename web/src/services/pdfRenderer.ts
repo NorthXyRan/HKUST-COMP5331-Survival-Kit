@@ -67,6 +67,45 @@ export function getPdfDocumentGeometry(relPath: string): Promise<PdfDocGeometry>
   return promise;
 }
 
+export async function mountPdfPageTextLayer(
+  relPath: string,
+  pageNumber: number,
+  containerEl: HTMLElement,
+  scale: number
+): Promise<{
+  updateScale: (nextScale: number) => void;
+  cancel: () => void;
+}> {
+  const doc = await loadPdfDocument(relPath);
+  const clampedPage = Math.max(1, Math.min(doc.numPages, pageNumber));
+  const page = await doc.getPage(clampedPage);
+
+  containerEl.innerHTML = '';
+  const viewport = page.getViewport({ scale });
+  const textLayer = new pdfjsLib.TextLayer({
+    textContentSource: page.streamTextContent(),
+    container: containerEl,
+    viewport,
+  });
+
+  await textLayer.render();
+
+  const endOfContent = document.createElement('div');
+  endOfContent.className = 'endOfContent';
+  containerEl.appendChild(endOfContent);
+
+  return {
+    updateScale: (nextScale: number) => {
+      textLayer.update({
+        viewport: page.getViewport({ scale: nextScale }),
+      });
+    },
+    cancel: () => {
+      textLayer.cancel();
+    },
+  };
+}
+
 function setCachedBitmap(key: string, dataUrl: string): void {
   if (bitmapCache.has(key)) {
     bitmapCache.delete(key);

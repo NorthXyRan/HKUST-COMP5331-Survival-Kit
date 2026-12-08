@@ -2,6 +2,7 @@ import type { DocVariant, QuestionItem } from '../types/course';
 import { escapeHtml, formatCategoryLabel, repo } from '../data/repository';
 import {
   getPdfDocumentGeometry,
+  mountPdfPageTextLayer,
   renderPdfPageToDataUrl,
   resolveAssetUrl,
   type PdfPageSize,
@@ -30,8 +31,15 @@ interface PageCardRecord {
   ptHeight: number;
   cardEl: HTMLDivElement;
   imgEl: HTMLImageElement;
+  textLayerEl: HTMLDivElement;
   renderedWidth: number;
   inflightWidth: number;
+  textLayerMounted: boolean;
+  textLayerInflight: boolean;
+  textLayerHandle: {
+    updateScale: (nextScale: number) => void;
+    cancel: () => void;
+  } | null;
 }
 
 const MIN_SCALE = 0.3;
@@ -204,7 +212,7 @@ export function mountPdfReaderPane(
       </div>
 
       <div class="pdf-stage-wrap" id="active-pdf-stage-wrap">
-        <div class="pdf-viewport" id="active-pdf-viewport" title="Scroll through pages · Drag to pan · Pinch or Cmd/Ctrl+scroll to zoom · Double-click to zoom">
+        <div class="pdf-viewport" id="active-pdf-viewport">
           <div class="pdf-status" id="active-pdf-status">Loading high-resolution document...</div>
           <div class="pdf-stack" id="active-pdf-stack" hidden></div>
         </div>
@@ -305,6 +313,7 @@ export function mountPdfReaderPane(
   let lastVw = Math.max(200, viewportEl.clientWidth);
   let lastVh = Math.max(200, viewportEl.clientHeight);
   let pointerInsideStage = false;
+  let spaceKeyHeld = false;
   let rasterTimer: number | null = null;
   let scrollRafId: number | null = null;
   let intersectionObserver: IntersectionObserver | null = null;
@@ -342,9 +351,11 @@ export function mountPdfReaderPane(
 
   const applyScaleToAllCards = (nextScale: number) => {
     scale = clampScale(nextScale);
+    stackEl.style.setProperty('--scale-factor', String(scale));
     for (const rec of pageRecords) {
       rec.cardEl.style.width = `${Math.round(rec.ptWidth * scale)}px`;
       rec.cardEl.style.height = `${Math.round(rec.ptHeight * scale)}px`;
+      rec.textLayerHandle?.updateScale(scale);
     }
     syncHudUi();
   };
@@ -354,7 +365,29 @@ export function mountPdfReaderPane(
     return Math.min(3840, Math.max(960, Math.round(rec.ptWidth * scale * dpr)));
   };
 
+  const ensureTextLayerMounted = (rec: PageCardRecord) => {
+    if (rec.textLayerMounted || rec.textLayerInflight) return;
+    rec.textLayerInflight = true;
+    mountPdfPageTextLayer(activePdfPath, rec.pageNum, rec.textLayerEl, scale)
+      .then((handle) => {
+        if (sessionToken !== activeSessionToken) {
+          handle.cancel();
+          return;
+        }
+        rec.textLayerInflight = false;
+        rec.textLayerMounted = true;
+        rec.textLayerHandle = handle;
+        // Sync in case scale changed while text stream was parsing
+        handle.updateScale(scale);
+      })
+      .catch(() => {
+        rec.textLayerInflight = false;
+      });
+  };
+
   const renderSingleCardIfNeeded = (rec: PageCardRecord) => {
+    ensureTextLayerMounted(rec);
+
     const desired = computeDesiredBitmapWidth(rec);
     if (rec.renderedWidth >= desired - 130) return;
     if (rec.inflightWidth >= desired - 130) return;
@@ -569,52 +602,51 @@ export function mountPdfReaderPane(
     { passive: false }
   );
 
-  // Double-click smart zoom at exact cursor point / toggle back to auto-fit
-  viewportEl.addEventListener('dblclick', (e) => {
-    if (!isReady) return;
-    const rect = viewportEl.getBoundingClientRect();
-    const cx = e.clientX - rect.left;
-    const cy = e.clientY - rect.top;
-    const fitW = computeFitScale('fit-width');
-    if (activeFit !== 'free' || scale < fitW * 1.32) {
-      zoomAroundViewportPoint(Math.max(scale * 1.8, fitW * 1.8), cx, cy, 'free');
-    } else {
-      applyFitPreservingReadingSpot(state.pdfFitMode);
-    }
-  });
+  // Mozilla PDF.js anti-flicker `.selecting` class while dragging text selection
+  const clearSelectingState = () => {
+    stackEl
+      .querySelectorAll<HTMLElement>('.textLayer.selecting')
+      .forEach((el) => el.classList.remove('selecting'));
+  };
+  window.addEventListener('mouseup', clearSelectingState);
 
-  // 2D Grab-and-Drag Pan + 2-Finger Touch Pinch
-  const activePointers = new Map<number, { x: number; y: number }>();
+  // Optional Hand-Pan (Space + Left-Drag or Middle-Mouse Drag) + 2-Finger Touch Pinch
+  // Normal Left-Mouse Drag is left 100% free for native text selection & copying!
+  const activePanPointers = new Map<number, { x: number; y: number }>();
 
   viewportEl.addEventListener('pointerdown', (e) => {
     if (!isReady) return;
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const rect = viewportEl.getBoundingClientRect();
-    // Allow native scrollbar dragging if pointer clicked directly on scrollbar gutter
-    if (
-      e.clientX - rect.left >= viewportEl.clientWidth ||
-      e.clientY - rect.top >= viewportEl.clientHeight
-    ) {
-      return;
+    if (e.pointerType === 'mouse') {
+      const isHandPan = e.button === 1 || (e.button === 0 && spaceKeyHeld);
+      if (!isHandPan) return;
+    } else if (e.pointerType === 'touch') {
+      // Single-finger touch scrolls natively; only capture when 2nd touch finger arrives for pinch
+      activePanPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePanPointers.size < 2) return;
     }
+
     e.preventDefault();
-    viewportEl.setPointerCapture(e.pointerId);
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try {
+      viewportEl.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if capture unsupported
+    }
+    activePanPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     viewportEl.classList.add('is-dragging');
   });
 
   viewportEl.addEventListener('pointermove', (e) => {
-    const prev = activePointers.get(e.pointerId);
+    const prev = activePanPointers.get(e.pointerId);
     if (!prev) return;
 
-    if (activePointers.size === 1) {
+    if (e.pointerType === 'mouse' && activePanPointers.size === 1) {
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
-      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      activePanPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       viewportEl.scrollLeft -= dx;
       viewportEl.scrollTop -= dy;
-    } else if (activePointers.size === 2) {
-      const entries = Array.from(activePointers.entries());
+    } else if (activePanPointers.size === 2) {
+      const entries = Array.from(activePanPointers.entries());
       const otherEntry = entries.find(([id]) => id !== e.pointerId);
       if (!otherEntry) return;
       const other = otherEntry[1];
@@ -624,7 +656,7 @@ export function mountPdfReaderPane(
       const oldDist = Math.hypot(prev.x - other.x, prev.y - other.y);
 
       const newPoint = { x: e.clientX, y: e.clientY };
-      activePointers.set(e.pointerId, newPoint);
+      activePanPointers.set(e.pointerId, newPoint);
 
       const newMidX = (newPoint.x + other.x) / 2;
       const newMidY = (newPoint.y + other.y) / 2;
@@ -645,24 +677,24 @@ export function mountPdfReaderPane(
     }
   });
 
-  const endPointer = (e: PointerEvent) => {
-    if (activePointers.has(e.pointerId)) {
-      activePointers.delete(e.pointerId);
+  const endPanPointer = (e: PointerEvent) => {
+    if (activePanPointers.has(e.pointerId)) {
+      activePanPointers.delete(e.pointerId);
       try {
         viewportEl.releasePointerCapture(e.pointerId);
       } catch {
-        // Ignore if already released
+        // Ignore
       }
     }
-    if (activePointers.size === 0) {
+    if (activePanPointers.size === 0) {
       viewportEl.classList.remove('is-dragging');
     }
   };
 
-  viewportEl.addEventListener('pointerup', endPointer);
-  viewportEl.addEventListener('pointercancel', endPointer);
+  viewportEl.addEventListener('pointerup', endPanPointer);
+  viewportEl.addEventListener('pointercancel', endPanPointer);
 
-  // Hover-scoped keyboard shortcuts (+, -, 0)
+  // Hover-scoped keyboard shortcuts (+, -, 0, and Spacebar temporary hand-pan)
   stageWrapEl.addEventListener('pointerenter', () => {
     pointerInsideStage = true;
   });
@@ -675,6 +707,13 @@ export function mountPdfReaderPane(
     if (!pointerInsideStage && !container.contains(document.activeElement)) return;
     const tag = (document.activeElement as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+    if (e.code === 'Space' && !e.metaKey && !e.ctrlKey && pointerInsideStage) {
+      e.preventDefault();
+      spaceKeyHeld = true;
+      viewportEl.classList.add('is-space-pan');
+      return;
+    }
 
     if ((e.key === '+' || e.key === '=') && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
@@ -697,7 +736,16 @@ export function mountPdfReaderPane(
       applyFitPreservingReadingSpot(state.pdfFitMode);
     }
   };
+
+  const onWindowKeyUp = (e: KeyboardEvent) => {
+    if (e.code === 'Space' && spaceKeyHeld) {
+      spaceKeyHeld = false;
+      viewportEl.classList.remove('is-space-pan');
+    }
+  };
+
   window.addEventListener('keydown', onWindowKeyDown);
+  window.addEventListener('keyup', onWindowKeyUp);
 
   // Live pane resize observer: auto-adapts page sizes when in Fit width / Fit page mode
   let resizeObserver: ResizeObserver | null = null;
@@ -727,7 +775,7 @@ export function mountPdfReaderPane(
     resizeObserver.observe(viewportEl);
   }
 
-  // Build continuous multi-page stack and jump directly to opts.pdfPage
+  // Build continuous multi-page stack with selectable TextLayer and jump directly to opts.pdfPage
   getPdfDocumentGeometry(activePdfPath)
     .then((geom) => {
       if (sessionToken !== activeSessionToken) return;
@@ -754,8 +802,15 @@ export function mountPdfReaderPane(
         imgEl.draggable = false;
         imgEl.hidden = true;
 
+        const textLayerEl = document.createElement('div');
+        textLayerEl.className = 'textLayer';
+        textLayerEl.addEventListener('mousedown', () => {
+          textLayerEl.classList.add('selecting');
+        });
+
         cardEl.appendChild(badgeEl);
         cardEl.appendChild(imgEl);
+        cardEl.appendChild(textLayerEl);
         frag.appendChild(cardEl);
 
         pageRecords.push({
@@ -764,8 +819,12 @@ export function mountPdfReaderPane(
           ptHeight: sz.height,
           cardEl,
           imgEl,
+          textLayerEl,
           renderedWidth: 0,
           inflightWidth: 0,
+          textLayerMounted: false,
+          textLayerInflight: false,
+          textLayerHandle: null,
         });
       }
 
@@ -779,7 +838,6 @@ export function mountPdfReaderPane(
       applyScaleToAllCards(computeFitScale(activeFit));
       scrollToPageTop(startPage);
 
-      // Immediately render start page and immediate neighbors before IntersectionObserver fires
       for (const p of [startPage, startPage + 1, startPage - 1]) {
         const rec = pageRecords[p - 1];
         if (rec) {
@@ -827,6 +885,11 @@ export function mountPdfReaderPane(
     intersectionObserver?.disconnect();
     intersectionObserver = null;
     window.removeEventListener('keydown', onWindowKeyDown);
+    window.removeEventListener('keyup', onWindowKeyUp);
+    window.removeEventListener('mouseup', clearSelectingState);
+    for (const rec of pageRecords) {
+      rec.textLayerHandle?.cancel();
+    }
     if (rasterTimer !== null) {
       window.clearTimeout(rasterTimer);
       rasterTimer = null;
