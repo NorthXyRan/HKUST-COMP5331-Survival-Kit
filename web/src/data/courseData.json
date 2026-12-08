@@ -12309,10 +12309,10 @@
       "title": "2026 Fall Homework 2",
       "shortTitle": "26F HW2",
       "questionPdf": "Hw/2026Fall/hw2.pdf",
-      "solutionPdf": null,
+      "solutionPdf": "Hw/2026Fall/hw2-sol.pdf",
       "originalQuestionPdf": null,
       "originalSolutionPdf": null,
-      "notes": "100-mark assignment (5 questions x 20 marks; no official solution PDF released) covering adaptive-interval subspace clustering, conditional entropy & multi-cluster KL-transform, CART vs C4.5/ID3, BBN, and kNN/SVM/perceptron."
+      "notes": "100-mark assignment (5 questions x 20 marks; no official solution released; reference solution provided) covering adaptive-interval subspace clustering, conditional entropy & multi-cluster KL-transform, CART vs C4.5/ID3, BBN, and kNN/SVM/perceptron."
     },
     {
       "id": "hw-2026-fall-hw3",
@@ -12323,10 +12323,10 @@
       "title": "2026 Fall Homework 3",
       "shortTitle": "26F HW3",
       "questionPdf": "Hw/2026Fall/hw3.pdf",
-      "solutionPdf": null,
+      "solutionPdf": "Hw/2026Fall/hw3-sol.pdf",
       "originalQuestionPdf": null,
       "originalSolutionPdf": null,
-      "notes": "100-mark assignment (5 questions x 20 marks; no official solution PDF released) covering OLAP query answering from materialized views, Sticky Sampling proof, sliding-window Space-Saving, HITS, and Product Quantization."
+      "notes": "100-mark assignment (5 questions x 20 marks; no official solution released; reference solution provided) covering OLAP query answering from materialized views, Sticky Sampling proof, sliding-window Space-Saving, HITS, and Product Quantization."
     },
     {
       "id": "exam-2025-fall",
@@ -12561,10 +12561,10 @@
       "title": "2020 Fall CSIT5210 Homework 1",
       "shortTitle": "20F CSIT5210 HW1",
       "questionPdf": "Hw/2020Fall/hw1_5210_2020.pdf",
-      "solutionPdf": null,
+      "solutionPdf": "Hw/2020Fall/hw1-sol_5210_2020.pdf",
       "originalQuestionPdf": null,
       "originalSolutionPdf": null,
-      "notes": "100-mark sister-course assignment (5 questions x 20 marks; no official solution PDF) covering multi-occurrence Apriori & BIRCH CF derivations, closed/maximal itemsets & FP-growth, k-means, polythetic divisive clustering, and categorical k-medoids."
+      "notes": "100-mark sister-course assignment (5 questions x 20 marks; no official solution; reference solution provided) covering multi-occurrence Apriori & BIRCH CF derivations, closed/maximal itemsets & FP-growth, k-means, polythetic divisive clustering, and categorical k-medoids."
     },
     {
       "id": "sister-2020-fall-csit5210-mock",
@@ -12673,10 +12673,10 @@
       "title": "2018 Fall Homework 3",
       "shortTitle": "18F HW3",
       "questionPdf": "Hw/2018Fall/hw3_2018.pdf",
-      "solutionPdf": null,
+      "solutionPdf": "Hw/2018Fall/hw3-sol_2018.pdf",
       "originalQuestionPdf": null,
       "originalSolutionPdf": null,
-      "notes": "100-mark assignment (5 questions x 20 marks; no official solution PDF) covering space-budgeted view materialization, epsilon-deficient synopsis & Sticky Sampling proof, Lossy Counting trace, Space-Saving instance error bounds, and HITS."
+      "notes": "100-mark assignment (5 questions x 20 marks; no official solution; reference solution provided) covering space-budgeted view materialization, epsilon-deficient synopsis & Sticky Sampling proof, Lossy Counting trace, Space-Saving instance error bounds, and HITS."
     },
     {
       "id": "exam-2017-fall",
@@ -14252,9 +14252,9 @@
       "questionPdf": "Hw/2026Fall/hw2.pdf",
       "questionStartPage": 1,
       "questionEndPage": 2,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2026Fall/hw2-sol.pdf",
+      "solutionStartPage": 1,
+      "solutionEndPage": 3,
       "topicIds": [
         "T18",
         "T04"
@@ -14326,9 +14326,9 @@
       "questionPdf": "Hw/2026Fall/hw2.pdf",
       "questionStartPage": 3,
       "questionEndPage": 4,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2026Fall/hw2-sol.pdf",
+      "solutionStartPage": 3,
+      "solutionEndPage": 5,
       "topicIds": [
         "T19",
         "T20",
@@ -14399,9 +14399,9 @@
       "questionPdf": "Hw/2026Fall/hw2.pdf",
       "questionStartPage": 4,
       "questionEndPage": 4,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2026Fall/hw2-sol.pdf",
+      "solutionStartPage": 6,
+      "solutionEndPage": 6,
       "topicIds": [
         "T21"
       ],
@@ -14450,9 +14450,9 @@
       "questionPdf": "Hw/2026Fall/hw2.pdf",
       "questionStartPage": 5,
       "questionEndPage": 5,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2026Fall/hw2-sol.pdf",
+      "solutionStartPage": 7,
+      "solutionEndPage": 7,
       "topicIds": [
         "T23",
         "T22"
@@ -14509,9 +14509,9 @@
       "questionPdf": "Hw/2026Fall/hw2.pdf",
       "questionStartPage": 6,
       "questionEndPage": 6,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2026Fall/hw2-sol.pdf",
+      "solutionStartPage": 7,
+      "solutionEndPage": 8,
       "topicIds": [
         "T24",
         "T25",
@@ -14589,9 +14589,9 @@
       "questionPdf": "Hw/2026Fall/hw3.pdf",
       "questionStartPage": 1,
       "questionEndPage": 2,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2026Fall/hw3-sol.pdf",
+      "solutionStartPage": 1,
+      "solutionEndPage": 2,
       "topicIds": [
         "T32"
       ],
@@ -14647,9 +14647,9 @@
       "questionPdf": "Hw/2026Fall/hw3.pdf",
       "questionStartPage": 2,
       "questionEndPage": 2,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2026Fall/hw3-sol.pdf",
+      "solutionStartPage": 2,
+      "solutionEndPage": 4,
       "topicIds": [
         "T35",
         "T36",
@@ -14729,9 +14729,9 @@
       "questionPdf": "Hw/2026Fall/hw3.pdf",
       "questionStartPage": 2,
       "questionEndPage": 2,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2026Fall/hw3-sol.pdf",
+      "solutionStartPage": 4,
+      "solutionEndPage": 6,
       "topicIds": [
         "T38",
         "T35"
@@ -14789,9 +14789,9 @@
       "questionPdf": "Hw/2026Fall/hw3.pdf",
       "questionStartPage": 3,
       "questionEndPage": 3,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2026Fall/hw3-sol.pdf",
+      "solutionStartPage": 6,
+      "solutionEndPage": 7,
       "topicIds": [
         "T40"
       ],
@@ -14840,9 +14840,9 @@
       "questionPdf": "Hw/2026Fall/hw3.pdf",
       "questionStartPage": 3,
       "questionEndPage": 3,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2026Fall/hw3-sol.pdf",
+      "solutionStartPage": 7,
+      "solutionEndPage": 8,
       "topicIds": [
         "T47",
         "T09"
@@ -21899,9 +21899,9 @@
       "questionPdf": "Hw/2020Fall/hw1_5210_2020.pdf",
       "questionStartPage": 1,
       "questionEndPage": 1,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2020Fall/hw1-sol_5210_2020.pdf",
+      "solutionStartPage": 1,
+      "solutionEndPage": 2,
       "topicIds": [
         "T02",
         "T04",
@@ -21959,9 +21959,9 @@
       "questionPdf": "Hw/2020Fall/hw1_5210_2020.pdf",
       "questionStartPage": 2,
       "questionEndPage": 2,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2020Fall/hw1-sol_5210_2020.pdf",
+      "solutionStartPage": 2,
+      "solutionEndPage": 3,
       "topicIds": [
         "T05",
         "T02",
@@ -22035,9 +22035,9 @@
       "questionPdf": "Hw/2020Fall/hw1_5210_2020.pdf",
       "questionStartPage": 3,
       "questionEndPage": 3,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2020Fall/hw1-sol_5210_2020.pdf",
+      "solutionStartPage": 4,
+      "solutionEndPage": 5,
       "topicIds": [
         "T09"
       ],
@@ -22086,9 +22086,9 @@
       "questionPdf": "Hw/2020Fall/hw1_5210_2020.pdf",
       "questionStartPage": 3,
       "questionEndPage": 3,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2020Fall/hw1-sol_5210_2020.pdf",
+      "solutionStartPage": 5,
+      "solutionEndPage": 5,
       "topicIds": [
         "T12",
         "T11"
@@ -22145,9 +22145,9 @@
       "questionPdf": "Hw/2020Fall/hw1_5210_2020.pdf",
       "questionStartPage": 4,
       "questionEndPage": 4,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2020Fall/hw1-sol_5210_2020.pdf",
+      "solutionStartPage": 6,
+      "solutionEndPage": 7,
       "topicIds": [
         "T09",
         "T11",
@@ -24907,9 +24907,9 @@
       "questionPdf": "Hw/2018Fall/hw3_2018.pdf",
       "questionStartPage": 1,
       "questionEndPage": 1,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2018Fall/hw3-sol_2018.pdf",
+      "solutionStartPage": 1,
+      "solutionEndPage": 2,
       "topicIds": [
         "T32",
         "T34"
@@ -24965,9 +24965,9 @@
       "questionPdf": "Hw/2018Fall/hw3_2018.pdf",
       "questionStartPage": 1,
       "questionEndPage": 2,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2018Fall/hw3-sol_2018.pdf",
+      "solutionStartPage": 2,
+      "solutionEndPage": 4,
       "topicIds": [
         "T35",
         "T36"
@@ -25024,9 +25024,9 @@
       "questionPdf": "Hw/2018Fall/hw3_2018.pdf",
       "questionStartPage": 2,
       "questionEndPage": 2,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2018Fall/hw3-sol_2018.pdf",
+      "solutionStartPage": 4,
+      "solutionEndPage": 5,
       "topicIds": [
         "T35",
         "T37"
@@ -25098,9 +25098,9 @@
       "questionPdf": "Hw/2018Fall/hw3_2018.pdf",
       "questionStartPage": 3,
       "questionEndPage": 3,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2018Fall/hw3-sol_2018.pdf",
+      "solutionStartPage": 5,
+      "solutionEndPage": 6,
       "topicIds": [
         "T38"
       ],
@@ -25156,9 +25156,9 @@
       "questionPdf": "Hw/2018Fall/hw3_2018.pdf",
       "questionStartPage": 3,
       "questionEndPage": 3,
-      "solutionPdf": null,
-      "solutionStartPage": null,
-      "solutionEndPage": null,
+      "solutionPdf": "Hw/2018Fall/hw3-sol_2018.pdf",
+      "solutionStartPage": 7,
+      "solutionEndPage": 7,
       "topicIds": [
         "T40"
       ],
