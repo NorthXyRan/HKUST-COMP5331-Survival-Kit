@@ -428,6 +428,23 @@ body.is-resizing-pane * {
   border-radius: 0 6px 6px 0;
 }
 
+/* Archive reader wrapper (becomes a full-screen sheet on phones) */
+.sheet-bar {
+  display: none;
+}
+
+.reader-sheet-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.reader-sheet-body > .pdf-reader-shell {
+  flex: 1;
+  height: auto;
+}
+
 /* Inline High-Res PDF Viewer */
 .pdf-reader-shell {
   display: flex;
@@ -519,6 +536,7 @@ body.is-resizing-pane * {
   overflow: auto;
   cursor: auto;
   overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
 }
 
 .pdf-viewport.is-space-pan {
@@ -992,5 +1010,301 @@ body.is-resizing-pane * {
   .pdf-stage-wrap {
     min-height: 480px;
     height: 74dvh;
+  }
+}
+
+/* Touch devices: larger hit targets */
+@media (pointer: coarse) {
+  :root {
+    --ctrl-h: 38px;
+  }
+
+  .btn-icon {
+    width: 38px;
+  }
+
+  .pdf-zoom-hud {
+    height: 40px;
+  }
+
+  .pdf-hud-btn,
+  .pdf-hud-readout,
+  .pdf-hud-mode {
+    height: 32px;
+  }
+
+  .pdf-hud-btn {
+    width: 32px;
+  }
+
+  .kbd-hint {
+    display: none;
+  }
+}
+
+/* Phones */
+@media (max-width: 640px) {
+  .topbar {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .brand-wordmark {
+    font-size: 1.2rem;
+  }
+
+  .github-repo-link {
+    width: 34px;
+    height: 34px;
+  }
+
+  /* iOS zooms the page when a focused field is under 16px */
+  .global-search-input,
+  .filter-input,
+  .select-control {
+    font-size: 16px;
+  }
+
+  .toolbar {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .toolbar-group {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .segmented {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .segmented::-webkit-scrollbar {
+    display: none;
+  }
+
+  .segmented-option {
+    flex-shrink: 0;
+  }
+
+  .pane-main .toolbar-group > .filter-input {
+    flex: 1 1 100%;
+    width: auto;
+  }
+
+  .pane-main .toolbar-group > .select-control {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* Explorer */
+  .graph-stage {
+    height: 62dvh;
+    min-height: 320px;
+  }
+
+  .graph-legend-bar {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    padding: 5px 9px;
+    gap: 2px 10px;
+    font-size: 0.72rem;
+  }
+
+  /* Archive: tables become a card list that scrolls with the page */
+  .table-scroll {
+    max-height: none;
+    overflow: visible;
+    padding: 0 12px 24px;
+  }
+
+  .data-table thead {
+    display: none;
+  }
+
+  .data-table,
+  .data-table tbody {
+    display: block;
+  }
+
+  .data-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .data-table tr.clickable-row.selected {
+    border-radius: 8px;
+  }
+
+  .data-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .data-table td.cell-id {
+    flex: 1 1 100%;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .data-table td.cell-main {
+    flex: 1 1 100%;
+  }
+
+  .data-table .cell-summary {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .data-table td.cell-chip {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 9px;
+  }
+
+  .data-table td.cell-chip[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--ink-muted);
+  }
+
+  .data-table td.cell-actions {
+    flex: 1 1 100%;
+    margin-top: 4px;
+  }
+
+  /* Archive reader: full-screen sheet over the list */
+  .pane-inspector.reader-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    border-top: 0;
+    overflow: hidden;
+    transform: translateY(100%);
+    visibility: hidden;
+    transition:
+      transform 260ms var(--ease-out),
+      visibility 0s linear 260ms;
+  }
+
+  .pane-inspector.reader-sheet.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform 260ms var(--ease-out);
+  }
+
+  .sheet-bar {
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
+    padding-top: max(8px, env(safe-area-inset-top));
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .reader-sheet .pdf-stage-wrap {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+
+  body.has-reader-sheet {
+    overflow: hidden;
+  }
+
+  .pdf-reader-header,
+  .pdf-reader-controls {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  /* Compact reader header so the PDF gets most of the screen */
+  .pdf-reader-header {
+    gap: 6px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .reader-top-nav {
+    flex-wrap: nowrap;
+  }
+
+  .reader-identity {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .reader-q-meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .reader-top-nav .btn-pair .btn-control {
+    width: var(--ctrl-h);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .reader-top-nav .btn-pair .btn-control span {
+    display: none;
+  }
+
+  .pdf-reader-header .nav-pill-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -12px;
+    padding: 0 12px;
+  }
+
+  .pdf-reader-header .nav-pill-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pdf-reader-header .nav-pill {
+    flex-shrink: 0;
+  }
+
+  .pdf-reader-controls {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .pdf-reader-controls .segmented {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .pdf-reader-controls .toolbar-group {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  #pdf-wide-toggle,
+  .seg-count {
+    display: none;
+  }
+
+  /* Slides */
+  .slides-stage-canvas {
+    min-height: 0;
+    padding: 8px;
+    touch-action: pan-y;
   }
 }

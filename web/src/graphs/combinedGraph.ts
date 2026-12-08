@@ -1,5 +1,6 @@
 import * as d3 from 'd3';
 import type { Chapter, QuestionItem, TopicEdge, TopicNode } from '../types/course';
+import { graphScaleFloor } from '../components/viewport';
 
 interface CombinedNode extends d3.SimulationNodeDatum {
   id: string;
@@ -95,7 +96,7 @@ export class CombinedOverviewRenderer {
 
     this.zoomBehavior = d3
       .zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.22, 3.0])
+      .scaleExtent([graphScaleFloor(0.22, this.width), 3.0])
       .on('zoom', (event) => {
         this.gRoot.attr('transform', event.transform.toString());
         const prev = this.currentScale;
@@ -682,7 +683,7 @@ export class CombinedOverviewRenderer {
     const maxY = Math.max(...ys) + 95;
     const bw = Math.max(300, maxX - minX);
     const bh = Math.max(300, maxY - minY);
-    const scale = Math.min(1.0, Math.max(0.24, 0.93 * Math.min(this.width / bw, this.height / bh)));
+    const scale = Math.min(1.0, Math.max(graphScaleFloor(0.24, this.width), 0.93 * Math.min(this.width / bw, this.height / bh)));
     this.overviewScale = scale;
 
     const tx = this.width / 2 - ((minX + maxX) / 2) * scale;

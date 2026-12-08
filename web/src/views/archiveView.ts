@@ -7,6 +7,17 @@ import { resolveAssetUrl } from '../services/pdfRenderer';
 import { bindSplitter, clampInspectorWidth } from '../components/splitter';
 import { enhanceSlidingPills } from '../components/slidingPill';
 import { icons } from '../components/icons';
+import { isPhoneLayout } from '../components/viewport';
+
+// Phone layout: the reader is a full-screen sheet over the list instead of a side pane.
+let readerSheetOpen = false;
+let openReaderSheet: (() => void) | null = null;
+let closeReaderSheet: (() => void) | null = null;
+
+window.addEventListener('popstate', (e) => {
+  const st = e.state as { arcReaderSheet?: boolean } | null;
+  if (readerSheetOpen && !st?.arcReaderSheet) closeReaderSheet?.();
+});
 
 function getArchiveQuestions(): QuestionItem[] {
   const kw = state.arcSearch.trim().toLowerCase();
@@ -58,9 +69,9 @@ export function renderArchiveView(container: HTMLElement): void {
       <div class="toolbar">
         <div class="toolbar-group">
           <div class="segmented" role="group" aria-label="Archive directory mode" data-pill-group="archive-tab">
-            <button class="segmented-option tabular" type="button" aria-pressed="${state.archiveTab === 'questions'}" data-arc-tab="questions">Questions (${repo.db.questions.length})</button>
-            <button class="segmented-option tabular" type="button" aria-pressed="${state.archiveTab === 'sets'}" data-arc-tab="sets">Full papers (${repo.db.sets.length})</button>
-            <button class="segmented-option tabular" type="button" aria-pressed="${state.archiveTab === 'topics'}" data-arc-tab="topics">Topic matrix (${repo.db.topics.length})</button>
+            <button class="segmented-option tabular" type="button" aria-pressed="${state.archiveTab === 'questions'}" data-arc-tab="questions">Questions<span class="seg-count"> (${repo.db.questions.length})</span></button>
+            <button class="segmented-option tabular" type="button" aria-pressed="${state.archiveTab === 'sets'}" data-arc-tab="sets">Full papers<span class="seg-count"> (${repo.db.sets.length})</span></button>
+            <button class="segmented-option tabular" type="button" aria-pressed="${state.archiveTab === 'topics'}" data-arc-tab="topics">Topic matrix<span class="seg-count"> (${repo.db.topics.length})</span></button>
           </div>
 
           ${
@@ -127,13 +138,22 @@ export function renderArchiveView(container: HTMLElement): void {
 
     <div class="pane-splitter" id="pane-splitter" role="separator" aria-orientation="vertical"></div>
 
-    <aside class="pane-inspector" id="arc-reader-pane"></aside>
+    <aside class="pane-inspector reader-sheet" id="arc-reader-sheet" aria-label="Question reader">
+      <div class="sheet-bar">
+        <button class="btn-control" type="button" id="arc-sheet-close">${icons.chevLeft}<span>Back to list</span></button>
+      </div>
+      <div class="reader-sheet-body" id="arc-reader-pane"></div>
+    </aside>
   `;
 
   bindSplitter(container, 380);
   enhanceSlidingPills(container);
 
   const readerPane = container.querySelector<HTMLElement>('#arc-reader-pane')!;
+  const readerSheet = container.querySelector<HTMLElement>('#arc-reader-sheet')!;
+  readerSheetOpen = false;
+  document.body.classList.remove('has-reader-sheet');
+
   const refreshReader = () => {
     const activeList = state.archiveTab === 'questions' ? filtered : repo.db.questions;
     const activeQ = state.arcSelectedQuestionId
@@ -162,6 +182,26 @@ export function renderArchiveView(container: HTMLElement): void {
       },
     });
   };
+
+  openReaderSheet = () => {
+    if (!isPhoneLayout()) return;
+    if (!readerSheetOpen) {
+      readerSheetOpen = true;
+      window.history.pushState({ arcReaderSheet: true }, '', window.location.href);
+    }
+    readerSheet.classList.add('is-open');
+    document.body.classList.add('has-reader-sheet');
+  };
+  closeReaderSheet = () => {
+    readerSheetOpen = false;
+    readerSheet.classList.remove('is-open');
+    document.body.classList.remove('has-reader-sheet');
+  };
+  container.querySelector('#arc-sheet-close')?.addEventListener('click', () => {
+    const st = window.history.state as { arcReaderSheet?: boolean } | null;
+    if (st?.arcReaderSheet) window.history.back();
+    else closeReaderSheet?.();
+  });
 
   container.querySelectorAll<HTMLButtonElement>('[data-arc-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -216,6 +256,7 @@ export function renderArchiveView(container: HTMLElement): void {
         .querySelectorAll<HTMLTableRowElement>('[data-arc-qrow]')
         .forEach((r) => r.classList.toggle('selected', r.dataset.arcQrow === qid));
       refreshReader();
+      openReaderSheet?.();
     });
   });
 
@@ -226,6 +267,7 @@ export function renderArchiveView(container: HTMLElement): void {
       if (firstInSet) {
         selectArchiveQuestion(firstInSet.id, false);
         refreshReader();
+        openReaderSheet?.();
       }
     });
   });
@@ -257,7 +299,20 @@ export function renderArchiveView(container: HTMLElement): void {
     });
   });
 
-  refreshReader();
+  if (isPhoneLayout()) {
+    // Load the reader lazily on phones; it stays hidden until a row is tapped.
+    let loaded = false;
+    const baseOpen = openReaderSheet;
+    openReaderSheet = () => {
+      if (!loaded) {
+        loaded = true;
+        refreshReader();
+      }
+      baseOpen?.();
+    };
+  } else {
+    refreshReader();
+  }
 }
 
 function buildQuestionsDirectoryHtml(questions: QuestionItem[]): string {
@@ -286,17 +341,17 @@ function buildQuestionsDirectoryHtml(questions: QuestionItem[]): string {
               const t = repo.topicById.get(q.primaryTopicId);
               return `
                 <tr class="clickable-row ${state.arcSelectedQuestionId === q.id ? 'selected' : ''}" data-arc-qrow="${q.id}">
-                  <td class="tabular">
+                  <td class="tabular cell-id">
                     <strong>${escapeHtml(q.label)}</strong>
                     <div class="meta-line" style="margin:2px 0 0">${escapeHtml(formatCategoryLabel(q.category))}</div>
                   </td>
-                  <td>
+                  <td class="cell-main">
                     <strong>${escapeHtml(q.title)}</strong>
-                    <div class="meta-line" style="margin:2px 0 0">${escapeHtml(q.summary)}</div>
+                    <div class="meta-line cell-summary" style="margin:2px 0 0">${escapeHtml(q.summary)}</div>
                   </td>
-                  <td>${escapeHtml(t?.title ?? q.primaryTopicId)}</td>
-                  <td class="tabular">${q.marks !== null ? q.marks : '-'}</td>
-                  <td class="tabular">${q.solutionPdf ? `Yes (p.${q.solutionStartPage ?? 1})` : 'Prompt only'}</td>
+                  <td class="cell-chip">${escapeHtml(t?.title ?? q.primaryTopicId)}</td>
+                  <td class="tabular cell-chip" data-label="Marks">${q.marks !== null ? q.marks : '-'}</td>
+                  <td class="tabular cell-chip" data-label="Solution">${q.solutionPdf ? `Yes (p.${q.solutionStartPage ?? 1})` : 'Prompt only'}</td>
                 </tr>
               `;
             })
@@ -314,16 +369,16 @@ function buildFullPapersCatalogHtml(): string {
       const totalMarks = setQs.reduce((acc, q) => acc + (q.marks ?? 0), 0);
       return `
         <tr>
-          <td class="tabular">
+          <td class="tabular cell-id">
             <strong>${escapeHtml(s.shortTitle)}</strong>
             <div class="meta-line" style="margin:2px 0 0">${escapeHtml(formatCategoryLabel(s.category))} · ${escapeHtml(s.course)}</div>
           </td>
-          <td>
+          <td class="cell-main">
             <strong>${escapeHtml(s.title)}</strong>
-            <div class="meta-line" style="margin:2px 0 0">${escapeHtml(s.notes)}</div>
+            <div class="meta-line cell-summary" style="margin:2px 0 0">${escapeHtml(s.notes)}</div>
           </td>
-          <td class="tabular">${setQs.length} Qs${totalMarks > 0 ? ` · ${totalMarks}m` : ''}</td>
-          <td>
+          <td class="tabular cell-chip">${setQs.length} Qs${totalMarks > 0 ? ` · ${totalMarks}m` : ''}</td>
+          <td class="cell-actions">
             <div class="toolbar-group">
               <button class="btn-control" type="button" data-open-set-q1="${s.id}"><span>Read inline</span></button>
               <a class="btn-control" href="${resolveAssetUrl(s.questionPdf)}" target="_blank" rel="noopener"><span>Paper</span>${icons.external}</a>
@@ -369,13 +424,13 @@ function buildTopicMatrixHtml(): string {
       const firstSlide = t.slideRanges[0];
       return `
         <tr>
-          <td>
+          <td class="cell-main">
             <strong>${escapeHtml(t.title)}</strong>
             <div class="meta-line" style="margin:2px 0 0">${escapeHtml(ch ? ch.code + ' · ' + ch.shortTitle : '')}</div>
           </td>
-          <td class="tabular">${t.stats.finalYears.length}/9 yrs (${t.stats.finalMarks}m)</td>
-          <td class="tabular">${t.stats.totalQuestions} Qs</td>
-          <td>
+          <td class="tabular cell-chip" data-label="Finals">${t.stats.finalYears.length}/9 yrs (${t.stats.finalMarks}m)</td>
+          <td class="tabular cell-chip">${t.stats.totalQuestions} Qs</td>
+          <td class="cell-actions">
             <div class="toolbar-group">
               <button class="btn-control" type="button" data-filter-topic-qs="${t.id}"><span>Drill ${t.stats.totalQuestions} Qs</span></button>
               <button class="btn-control" type="button" data-matrix-explorer="${t.id}">${icons.graph}<span>Subgraph</span></button>

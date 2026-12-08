@@ -167,12 +167,12 @@ export function mountPdfReaderPane(
       <div class="pdf-reader-controls">
         <div class="segmented" role="group" aria-label="Document version" data-pill-group="pdf-doc-variant">
           <button class="segmented-option tabular" type="button" aria-pressed="${opts.docVariant === 'question'}" data-doc-variant="question">
-            Question (p.${q.questionStartPage})
+            Question<span class="seg-count"> (p.${q.questionStartPage})</span>
           </button>
           ${
             q.solutionPdf
               ? `<button class="segmented-option tabular" type="button" aria-pressed="${opts.docVariant === 'solution'}" data-doc-variant="solution">
-                  Solution (p.${q.solutionStartPage ?? 1})
+                  Solution<span class="seg-count"> (p.${q.solutionStartPage ?? 1})</span>
                 </button>`
               : ''
           }

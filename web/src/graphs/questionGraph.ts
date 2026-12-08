@@ -1,5 +1,6 @@
 import * as d3 from 'd3';
 import type { Chapter, ProblemSet, QuestionItem, TopicNode } from '../types/course';
+import { graphScaleFloor } from '../components/viewport';
 
 export type QuestionGraphMode = 'year' | 'topic';
 
@@ -79,7 +80,7 @@ export class QuestionGraphRenderer {
     this.gRoot = this.svg.append('g');
     this.zoomBehavior = d3
       .zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.28, 3.2])
+      .scaleExtent([graphScaleFloor(0.28, this.width), 3.2])
       .on('zoom', (event) => {
         this.gRoot.attr('transform', event.transform.toString());
         const prev = this.currentScale;
@@ -594,7 +595,7 @@ export class QuestionGraphRenderer {
     const maxY = Math.max(...ys) + 80;
     const bw = Math.max(150, maxX - minX);
     const bh = Math.max(150, maxY - minY);
-    const scale = Math.min(1.2, Math.max(0.32, 0.9 * Math.min(this.width / bw, this.height / bh)));
+    const scale = Math.min(1.2, Math.max(graphScaleFloor(0.32, this.width), 0.9 * Math.min(this.width / bw, this.height / bh)));
     this.overviewScale = scale;
 
     const tx = this.width / 2 - ((minX + maxX) / 2) * scale;

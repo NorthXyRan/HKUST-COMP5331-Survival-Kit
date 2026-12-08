@@ -1,5 +1,6 @@
 import * as d3 from 'd3';
 import type { Chapter, QuestionItem, TopicEdge, TopicNode } from '../types/course';
+import { graphScaleFloor } from '../components/viewport';
 
 interface SimNode extends d3.SimulationNodeDatum {
   id: string;
@@ -121,7 +122,7 @@ export class KnowledgeGraphRenderer {
 
     this.zoomBehavior = d3
       .zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.32, 3.4])
+      .scaleExtent([graphScaleFloor(0.32, this.width), 3.4])
       .on('zoom', (event) => {
         this.gRoot.attr('transform', event.transform.toString());
         const prevScale = this.currentScale;
@@ -1089,7 +1090,7 @@ export class KnowledgeGraphRenderer {
     const maxY = Math.max(...ys) + 90;
     const bw = Math.max(180, maxX - minX);
     const bh = Math.max(180, maxY - minY);
-    const scale = Math.min(1.18, Math.max(0.38, 0.92 * Math.min(this.width / bw, this.height / bh)));
+    const scale = Math.min(1.18, Math.max(graphScaleFloor(0.38, this.width), 0.92 * Math.min(this.width / bw, this.height / bh)));
     this.overviewScale = scale;
 
     const tx = this.width / 2 - ((minX + maxX) / 2) * scale;

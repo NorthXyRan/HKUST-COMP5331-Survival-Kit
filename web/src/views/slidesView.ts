@@ -80,7 +80,7 @@ export function renderSlidesView(container: HTMLElement): void {
         <div class="toolbar-group">
           <div class="segmented" role="group" aria-label="Slide animation start mode" data-pill-group="slides-anim-mode">
             <button class="segmented-option" type="button" aria-pressed="${!state.slideStepMode}" data-slide-mode="full">Full slide</button>
-            <button class="segmented-option" type="button" aria-pressed="${state.slideStepMode}" data-slide-mode="step">Present (↑/↓)</button>
+            <button class="segmented-option" type="button" aria-pressed="${state.slideStepMode}" data-slide-mode="step">Present<span class="kbd-hint"> (↑/↓)</span></button>
           </div>
           <a class="btn-control" id="slide-open-pdf-link" href="${resolveAssetUrl(deck.pdfPath)}#page=${state.slidePage}" target="_blank" rel="noopener">
             <span>PDF</span>${icons.external}
@@ -145,33 +145,87 @@ export function renderSlidesView(container: HTMLElement): void {
     stepSlideAnimation(container, deck, 1);
   });
 
+  bindStageTouchGestures(container);
   enhanceSlidingPills(container, true);
   scrollActiveSlideIntoView(container, true);
   bindSlideContextEvents(container);
   paintActiveSlide(container, deck);
 }
 
-export function handleSlidesKeydown(e: KeyboardEvent): void {
-  const deckIdx = repo.db.decks.findIndex((d) => d.id === state.slideDeckId);
-  const deck = repo.db.decks[deckIdx];
-  const workspace = document.querySelector<HTMLElement>('#workspace-container');
-  if (!deck || !workspace) return;
-
-  if (e.key === 'ArrowRight') {
-    e.preventDefault();
+/** Previous/next slide, crossing into the neighbouring deck at either end. */
+function goToAdjacentSlide(workspace: HTMLElement, deck: SlideDeck, delta: 1 | -1): void {
+  const deckIdx = repo.db.decks.findIndex((d) => d.id === deck.id);
+  if (delta === 1) {
     if (state.slidePage < deck.pageCount) {
       setSlidePageFast(workspace, deck, state.slidePage + 1);
     } else if (deckIdx < repo.db.decks.length - 1) {
       navigateToSlide(repo.db.decks[deckIdx + 1].id, 1);
     }
+  } else if (state.slidePage > 1) {
+    setSlidePageFast(workspace, deck, state.slidePage - 1);
+  } else if (deckIdx > 0) {
+    const prevDeck = repo.db.decks[deckIdx - 1];
+    navigateToSlide(prevDeck.id, prevDeck.pageCount);
+  }
+}
+
+/**
+ * Touch: swipe left/right changes slide; tap the right side to advance one animation
+ * step (or to the next slide once all steps are shown), tap the left side to go back.
+ */
+function bindStageTouchGestures(container: HTMLElement): void {
+  const stage = container.querySelector<HTMLElement>('#slides-stage-canvas');
+  if (!stage) return;
+  let start: { x: number; y: number; t: number; id: number } | null = null;
+
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || !e.isPrimary) return;
+    start = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId };
+  });
+  stage.addEventListener('pointercancel', () => {
+    start = null;
+  });
+  stage.addEventListener('pointerup', (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    const dt = e.timeStamp - start.t;
+    start = null;
+
+    const deck = repo.deckById.get(state.slideDeckId);
+    if (!deck) return;
+
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      goToAdjacentSlide(container, deck, dx < 0 ? 1 : -1);
+      return;
+    }
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10 || dt > 500) return;
+
+    const rect = stage.getBoundingClientRect();
+    const forward = e.clientX - rect.left > rect.width * 0.4;
+    const totalSteps = repo.getSlideTotalSteps(deck, state.slidePage);
+    if (forward) {
+      if (state.slideStep < totalSteps) stepSlideAnimation(container, deck, 1);
+      else goToAdjacentSlide(container, deck, 1);
+    } else if (state.slideStep > 1 && totalSteps > 1) {
+      stepSlideAnimation(container, deck, -1);
+    } else {
+      goToAdjacentSlide(container, deck, -1);
+    }
+  });
+}
+
+export function handleSlidesKeydown(e: KeyboardEvent): void {
+  const deck = repo.deckById.get(state.slideDeckId);
+  const workspace = document.querySelector<HTMLElement>('#workspace-container');
+  if (!deck || !workspace) return;
+
+  if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    goToAdjacentSlide(workspace, deck, 1);
   } else if (e.key === 'ArrowLeft') {
     e.preventDefault();
-    if (state.slidePage > 1) {
-      setSlidePageFast(workspace, deck, state.slidePage - 1);
-    } else if (deckIdx > 0) {
-      const prevDeck = repo.db.decks[deckIdx - 1];
-      navigateToSlide(prevDeck.id, prevDeck.pageCount);
-    }
+    goToAdjacentSlide(workspace, deck, -1);
   } else if (e.key === 'ArrowDown') {
     e.preventDefault();
     stepSlideAnimation(workspace, deck, 1);

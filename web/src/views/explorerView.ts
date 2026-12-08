@@ -9,6 +9,13 @@ import { mountGraphInspector, type GraphInspectorCallbacks } from '../components
 import { bindSplitter, clampInspectorWidth } from '../components/splitter';
 import { enhanceSlidingPills } from '../components/slidingPill';
 import { icons } from '../components/icons';
+import { isPhoneLayout } from '../components/viewport';
+
+/** On phones the inspector sits below the graph: bring the question reader into view. */
+function revealInspectorOnPhone(inspector: HTMLElement): void {
+  if (!isPhoneLayout()) return;
+  requestAnimationFrame(() => inspector.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+}
 
 let kgRenderer: KnowledgeGraphRenderer | null = null;
 let combRenderer: CombinedOverviewRenderer | null = null;
@@ -227,6 +234,7 @@ export function renderExplorerView(container: HTMLElement): void {
           selectExplorerQuestion(qid, q?.primaryTopicId);
           updateHash(`explorer/overview/${qid}`);
           mountGraphInspector(inspector, inspectorCallbacks);
+          revealInspectorOnPhone(inspector);
         },
         onClearSelection: () => {
           state.expSelectedId = null;
@@ -264,6 +272,7 @@ export function renderExplorerView(container: HTMLElement): void {
           selectExplorerQuestion(qid, parentTopicId);
           updateHash(`explorer/topics/${qid}`);
           mountGraphInspector(inspector, inspectorCallbacks);
+          revealInspectorOnPhone(inspector);
         },
       }
     );
@@ -312,6 +321,7 @@ export function renderExplorerView(container: HTMLElement): void {
           selectExplorerQuestion(qid, q?.primaryTopicId);
           updateHash(`explorer/years/${qid}`);
           mountGraphInspector(inspector, inspectorCallbacks);
+          revealInspectorOnPhone(inspector);
         },
       }
     );
