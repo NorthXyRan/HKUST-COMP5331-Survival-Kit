@@ -5,7 +5,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const docCache = new Map<string, Promise<pdfjsLib.PDFDocumentProxy>>();
 const bitmapCache = new Map<string, string>();
-const MAX_BITMAP_CACHE = 56;
+const MAX_BITMAP_CACHE = 40;
+const MAX_CANVAS_WIDTH = 3840;
+const MAX_CANVAS_AREA = 14_000_000;
 
 export function resolveAssetUrl(relPath: string): string {
   const clean = relPath.replace(/^\/+/, '');
@@ -47,11 +49,18 @@ export async function renderPdfPageToDataUrl(
 ): Promise<{ dataUrl: string; pageCount: number; width: number; height: number }> {
   const doc = await loadPdfDocument(relPath);
   const clampedPage = Math.max(1, Math.min(doc.numPages, pageNumber));
-  const quantizedWidth = Math.max(640, Math.min(2400, Math.round(targetPixelWidth / 160) * 160));
-  const cacheKey = `${relPath}::${clampedPage}::${quantizedWidth}`;
-
   const page = await doc.getPage(clampedPage);
   const baseViewport = page.getViewport({ scale: 1 });
+
+  const maxAreaWidth = Math.floor(
+    Math.sqrt((MAX_CANVAS_AREA * baseViewport.width) / Math.max(1, baseViewport.height))
+  );
+  const safeMaxWidth = Math.min(MAX_CANVAS_WIDTH, maxAreaWidth);
+  const quantizedWidth = Math.max(
+    640,
+    Math.min(safeMaxWidth, Math.round(targetPixelWidth / 160) * 160)
+  );
+  const cacheKey = `${relPath}::${clampedPage}::${quantizedWidth}`;
   const scale = quantizedWidth / baseViewport.width;
   const viewport = page.getViewport({ scale });
 

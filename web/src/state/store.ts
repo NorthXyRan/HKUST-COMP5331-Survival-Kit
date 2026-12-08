@@ -1,9 +1,12 @@
 import type { ArchiveTab, DocVariant, ExplorerLens, PrimaryView } from '../types/course';
 import { repo } from '../data/repository';
 
+export type PdfFitMode = 'fit-width' | 'fit-page';
+
 export interface AppState {
   view: PrimaryView;
   inspectorWidth: number;
+  pdfFitMode: PdfFitMode;
 
   // 1. Explorer (Unified Graph x Question Study Workspace — defaults to Total Overview!)
   explorerLens: ExplorerLens;
@@ -42,6 +45,7 @@ const firstQuestion = repo.db.questions[0] ?? null;
 export const state: AppState = {
   view: 'explorer',
   inspectorWidth: 515,
+  pdfFitMode: 'fit-width',
 
   explorerLens: 'overview',
   expChapterFilter: 'all',
