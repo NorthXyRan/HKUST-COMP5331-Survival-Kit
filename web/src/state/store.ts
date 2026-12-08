@@ -12,11 +12,11 @@ export interface AppState {
   explorerLens: ExplorerLens;
   expChapterFilter: string;
   expHighFreqOnly: boolean;
-  expYearCategory: string;
-  expShowAllCrossLinks: boolean;
+  /** Question source shown in Overview and By year: all | final | homework | inclass | sister-exam. */
+  expSource: string;
   expShowTopicQuestions: boolean;
   expSelectedId: string | null;
-  expSelectedType: 'chapter' | 'topic' | 'question' | null;
+  expSelectedType: 'year' | 'chapter' | 'topic' | 'question' | null;
   expParentId: string | null;
   expDocVariant: DocVariant;
   expPdfPage: number;
@@ -50,8 +50,7 @@ export const state: AppState = {
   explorerLens: 'overview',
   expChapterFilter: 'all',
   expHighFreqOnly: false,
-  expYearCategory: 'all',
-  expShowAllCrossLinks: true,
+  expSource: 'all',
   expShowTopicQuestions: true,
   expSelectedId: null,
   expSelectedType: null,
@@ -95,7 +94,7 @@ export function selectExplorerQuestion(questionId: string, parentTopicOrChapterI
   if (!q) return;
   if (parentTopicOrChapterId) {
     state.expParentId = parentTopicOrChapterId;
-  } else if (state.expSelectedType === 'topic' || state.expSelectedType === 'chapter') {
+  } else if (state.expSelectedType && state.expSelectedType !== 'question') {
     state.expParentId = state.expSelectedId;
   } else if (!state.expParentId) {
     state.expParentId = q.primaryTopicId;

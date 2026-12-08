@@ -10,7 +10,7 @@ import {
   buildTopbarHtml,
   syncTopbarActiveTab,
 } from './components/topbar';
-import { renderExplorerView } from './views/explorerView';
+import { handleExplorerKeydown, renderExplorerView } from './views/explorerView';
 import { renderArchiveView } from './views/archiveView';
 import { handleSlidesKeydown, renderSlidesView } from './views/slidesView';
 import { preloadPdfEngine } from './services/pdfRenderer';
@@ -69,6 +69,8 @@ window.addEventListener('keydown', (e) => {
 
   if (state.view === 'slides') {
     handleSlidesKeydown(e);
+  } else if (state.view === 'explorer') {
+    handleExplorerKeydown(e);
   }
 });
 

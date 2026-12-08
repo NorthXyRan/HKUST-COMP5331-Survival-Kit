@@ -1,10 +1,18 @@
-import type { ExplorerLens } from '../types/course';
+import type { ExplorerLens, QuestionItem } from '../types/course';
 import { escapeHtml, repo } from '../data/repository';
 import { selectExplorerQuestion, state } from '../state/store';
-import { updateHash } from '../state/router';
+import { navigateToExplorer, updateHash } from '../state/router';
 import { KnowledgeGraphRenderer } from '../graphs/knowledgeGraph';
 import { CombinedOverviewRenderer } from '../graphs/combinedGraph';
 import { QuestionGraphRenderer } from '../graphs/questionGraph';
+import {
+  circlePath,
+  parseYearEntity,
+  sourceLegendHtml,
+  type GraphEntity,
+  type GraphEntityType,
+  type SelectOptions,
+} from '../graphs/graphKit';
 import { mountGraphInspector, type GraphInspectorCallbacks } from '../components/graphInspector';
 import { bindSplitter, clampInspectorWidth } from '../components/splitter';
 import { enhanceSlidingPills } from '../components/slidingPill';
@@ -20,6 +28,130 @@ function revealInspectorOnPhone(inspector: HTMLElement): void {
 let kgRenderer: KnowledgeGraphRenderer | null = null;
 let combRenderer: CombinedOverviewRenderer | null = null;
 let ygRenderer: QuestionGraphRenderer | null = null;
+/** Bound to the mounted explorer (main.ts only routes Esc here while it is showing). */
+let focusFromOutside: ((entity: GraphEntity | null, parentId?: string | null) => void) | null = null;
+let crumbTrailNow: () => Crumb[] = () => [];
+
+const LENS_LABEL: Record<ExplorerLens, string> = {
+  overview: 'Overview',
+  topics: 'By topic',
+  years: 'By year',
+};
+
+/** Which selections each lens can show. */
+const LENS_TYPES: Record<ExplorerLens, GraphEntityType[]> = {
+  overview: ['year', 'chapter', 'topic', 'question'],
+  topics: ['chapter', 'topic', 'question'],
+  years: ['year', 'question'],
+};
+
+const SOURCES: Array<{ id: string; label: string }> = [
+  { id: 'all', label: 'All sources' },
+  { id: 'final', label: 'Finals' },
+  { id: 'homework', label: 'Homework' },
+  { id: 'inclass', label: 'In-class' },
+  { id: 'sister-exam', label: 'Sister courses' },
+];
+
+interface Crumb {
+  label: string;
+  entity: GraphEntity | null;
+  parentId?: string | null;
+}
+
+function currentEntity(): GraphEntity | null {
+  return state.expSelectedId && state.expSelectedType
+    ? { type: state.expSelectedType, id: state.expSelectedId }
+    : null;
+}
+
+function sourceQuestions(): QuestionItem[] {
+  return repo.db.questions.filter((q) => state.expSource === 'all' || q.category === state.expSource);
+}
+
+/** The topic/chapter/year a question is shown under in the current lens. */
+function effectiveParent(q: QuestionItem): string {
+  const p = state.expParentId;
+  if (state.explorerLens === 'years') return `year-${q.year}`;
+  const isYear = parseYearEntity(p) !== null;
+  if (state.explorerLens === 'topics') {
+    return p && !isYear && (repo.topicById.has(p) || repo.chapterById.has(p)) ? p : q.primaryTopicId;
+  }
+  return p ?? `year-${q.year}`;
+}
+
+/** Parent for a question picked on the overview graph: the current focus if it links to it, else its year. */
+function overviewParentFor(q: QuestionItem): string {
+  const ctx = state.expSelectedType === 'question' ? state.expParentId : state.expSelectedId;
+  if (ctx) {
+    const year = parseYearEntity(ctx);
+    if (year !== null && year === q.year) return ctx;
+    if (repo.topicById.has(ctx) && q.topicIds.includes(ctx)) return ctx;
+    if (repo.chapterById.has(ctx) && q.topicIds.some((t) => repo.topicById.get(t)?.chapterId === ctx)) return ctx;
+  }
+  return `year-${q.year}`;
+}
+
+function crumbTrail(): Crumb[] {
+  const trail: Crumb[] = [{ label: LENS_LABEL[state.explorerLens], entity: null }];
+  const chapterCrumb = (cid: string | undefined) => {
+    const ch = cid ? repo.chapterById.get(cid) : undefined;
+    if (ch) trail.push({ label: ch.shortTitle, entity: { type: 'chapter', id: ch.id } });
+  };
+  const topicCrumb = (tid: string) => {
+    const t = repo.topicById.get(tid);
+    if (!t) return;
+    chapterCrumb(t.chapterId);
+    trail.push({ label: t.title, entity: { type: 'topic', id: t.id } });
+  };
+  const id = state.expSelectedId;
+  switch (state.expSelectedType) {
+    case 'year':
+      trail.push({ label: String(parseYearEntity(id)), entity: { type: 'year', id: id! } });
+      break;
+    case 'chapter':
+      chapterCrumb(id!);
+      break;
+    case 'topic':
+      topicCrumb(id!);
+      break;
+    case 'question': {
+      const q = repo.questionById.get(id!);
+      if (!q) break;
+      const parent = effectiveParent(q);
+      const year = parseYearEntity(parent);
+      if (year !== null) trail.push({ label: String(year), entity: { type: 'year', id: parent } });
+      else if (repo.topicById.has(parent)) topicCrumb(parent);
+      else chapterCrumb(parent);
+      trail.push({ label: q.label, entity: { type: 'question', id: q.id }, parentId: parent });
+      break;
+    }
+  }
+  return trail;
+}
+
+/** Esc walks one step up the breadcrumb; at the top it clears and returns the camera. */
+export function handleExplorerKeydown(e: KeyboardEvent): void {
+  if (e.key !== 'Escape' || e.metaKey || e.ctrlKey || e.altKey || !focusFromOutside) return;
+  const trail = crumbTrailNow();
+  if (trail.length < 2) return;
+  e.preventDefault();
+  const up = trail[trail.length - 2];
+  focusFromOutside(up.entity, up.parentId);
+}
+
+function legendHtml(): string {
+  const hint = '<span class="legend-hint">Esc steps back</span>';
+  if (state.explorerLens === 'overview') {
+    return `${sourceLegendHtml()}<span class="legend-note">Colour shows the chapter</span>${hint}`;
+  }
+  if (state.explorerLens === 'topics') {
+    const ring = `<svg class="legend-glyph" viewBox="-7 -7 14 14" aria-hidden="true"><path d="${circlePath(5)}" fill="#fff" stroke="#8a79a6" stroke-width="2"/></svg>`;
+    return `<span class="legend-item">${ring}Cross-chapter topic</span><span class="legend-item"><b class="legend-badge tabular">3y</b>Finals it appeared in</span>${state.expShowTopicQuestions ? sourceLegendHtml() : ''}${hint}`;
+  }
+  const paper = `<svg class="legend-glyph" viewBox="-7 -7 14 14" aria-hidden="true"><path d="${circlePath(5)}" fill="#fff" stroke="#8b9ab0" stroke-width="2"/></svg>`;
+  return `<span class="legend-item">${paper}Paper</span>${sourceLegendHtml()}<span class="legend-note">Colour shows the chapter</span>${hint}`;
+}
 
 export function renderExplorerView(container: HTMLElement): void {
   const chapterOptions = repo.db.chapters
@@ -29,85 +161,73 @@ export function renderExplorerView(container: HTMLElement): void {
     )
     .join('');
 
-  const yearQuestions = repo.db.questions.filter(
-    (q) => state.expYearCategory === 'all' || q.category === state.expYearCategory
-  );
+  const questions = sourceQuestions();
+  const countFor = (id: string) =>
+    id === 'all' ? repo.db.questions.length : repo.db.questions.filter((q) => q.category === id).length;
+  const sourceSelect = `
+    <select class="select-control" id="exp-source-select" aria-label="Question source">
+      ${SOURCES.map((s) => `<option value="${s.id}" ${state.expSource === s.id ? 'selected' : ''}>${s.label} (${countFor(s.id)})</option>`).join('')}
+    </select>`;
+
+  // Drop a selection the new lens cannot show.
+  if (state.expSelectedType && !LENS_TYPES[state.explorerLens].includes(state.expSelectedType)) {
+    state.expSelectedId = null;
+    state.expSelectedType = null;
+    state.expParentId = null;
+  }
+  // A question hidden by the source filter cannot stay selected on Overview / By year.
+  if (
+    state.expSelectedType === 'question' &&
+    state.explorerLens !== 'topics' &&
+    !questions.some((q) => q.id === state.expSelectedId)
+  ) {
+    state.expSelectedId = null;
+    state.expSelectedType = null;
+    state.expParentId = null;
+  }
 
   container.className = 'workspace';
   container.style.setProperty('--inspector-w', `${clampInspectorWidth(state.inspectorWidth, 340)}px`);
+
+  const lensControls =
+    state.explorerLens === 'topics'
+      ? `
+        <select class="select-control" id="exp-chapter-select" aria-label="Chapter">
+          <option value="all" ${state.expChapterFilter === 'all' ? 'selected' : ''}>All 13 chapters</option>
+          ${chapterOptions}
+        </select>
+        <select class="select-control" id="exp-freq-select" aria-label="Topics shown">
+          <option value="all" ${!state.expHighFreqOnly ? 'selected' : ''}>All ${repo.db.topics.length} topics</option>
+          <option value="core" ${state.expHighFreqOnly ? 'selected' : ''}>Topics in 3+ finals</option>
+        </select>
+        <button class="btn-control ${state.expShowTopicQuestions ? 'is-active' : ''}" type="button" id="exp-toggle-qsat-btn" aria-pressed="${state.expShowTopicQuestions}">
+          <span>Show questions</span>
+        </button>`
+      : `${sourceSelect}<span class="toolbar-readout tabular">${questions.length} questions</span>`;
 
   container.innerHTML = `
     <section class="pane-main">
       <div class="toolbar">
         <div class="toolbar-group">
-          <div class="segmented" role="group" aria-label="Explorer graph perspective" data-pill-group="explorer-lens">
-            <button class="segmented-option" type="button" aria-pressed="${state.explorerLens === 'overview'}" data-exp-lens="overview">Total overview</button>
-            <button class="segmented-option" type="button" aria-pressed="${state.explorerLens === 'topics'}" data-exp-lens="topics">By topic</button>
-            <button class="segmented-option" type="button" aria-pressed="${state.explorerLens === 'years'}" data-exp-lens="years">By year</button>
+          <div class="segmented" role="group" aria-label="Graph view" data-pill-group="explorer-lens">
+            ${(Object.keys(LENS_LABEL) as ExplorerLens[])
+              .map(
+                (lens) =>
+                  `<button class="segmented-option" type="button" aria-pressed="${state.explorerLens === lens}" data-exp-lens="${lens}">${LENS_LABEL[lens]}</button>`
+              )
+              .join('')}
           </div>
-
-          ${
-            state.explorerLens === 'overview'
-              ? `
-              <select class="select-control" id="comb-links-select" aria-label="Cross-graph links visibility">
-                <option value="all" ${state.expShowAllCrossLinks ? 'selected' : ''}>Cross-links: All relationships</option>
-                <option value="selected" ${!state.expShowAllCrossLinks ? 'selected' : ''}>Cross-links: Selected node only</option>
-              </select>
-              <span class="toolbar-readout tabular">${repo.db.chapters.length + repo.db.topics.length + repo.db.questions.length + 14} nodes</span>
-            `
-              : state.explorerLens === 'topics'
-                ? `
-                <select class="select-control" id="exp-chapter-select" aria-label="Filter by chapter">
-                  <option value="all" ${state.expChapterFilter === 'all' ? 'selected' : ''}>All 13 chapters</option>
-                  ${chapterOptions}
-                </select>
-
-                <select class="select-control" id="exp-freq-select" aria-label="Filter by exam frequency">
-                  <option value="all" ${!state.expHighFreqOnly ? 'selected' : ''}>All ${repo.db.topics.length} topics</option>
-                  <option value="core" ${state.expHighFreqOnly ? 'selected' : ''}>Core exam topics (3+ finals)</option>
-                </select>
-
-                <button
-                  class="btn-control ${state.expShowTopicQuestions ? 'is-active' : ''}"
-                  type="button"
-                  id="exp-toggle-qsat-btn"
-                  aria-pressed="${state.expShowTopicQuestions}"
-                >
-                  <span>Subgraph questions: ${state.expShowTopicQuestions ? 'On' : 'Off'}</span>
-                </button>
-              `
-                : `
-                <select class="select-control" id="exp-year-cat-select" aria-label="Filter timeline by source">
-                  <option value="all" ${state.expYearCategory === 'all' ? 'selected' : ''}>All sources (${repo.db.questions.length})</option>
-                  <option value="final" ${state.expYearCategory === 'final' ? 'selected' : ''}>COMP5331 Finals</option>
-                  <option value="inclass" ${state.expYearCategory === 'inclass' ? 'selected' : ''}>2026F In-class</option>
-                  <option value="homework" ${state.expYearCategory === 'homework' ? 'selected' : ''}>Homework</option>
-                  <option value="sister-exam" ${state.expYearCategory === 'sister-exam' ? 'selected' : ''}>Sister courses</option>
-                </select>
-                <span class="toolbar-readout tabular">${yearQuestions.length} questions</span>
-              `
-          }
+          ${lensControls}
         </div>
-
         <div class="toolbar-group">
-          <button class="btn-control" type="button" id="exp-fit-btn">${icons.fit}<span>Fit view</span></button>
-          <button class="btn-control" type="button" id="exp-reset-layout-btn">${icons.reset}<span>Reset layout</span></button>
-          ${state.expSelectedId ? `<button class="btn-control" type="button" id="exp-clear-btn"><span>Overview</span></button>` : ''}
+          <button class="btn-control btn-icon-only" type="button" id="exp-fit-btn" title="Fit view" aria-label="Fit view">${icons.fit}</button>
+          <button class="btn-control btn-icon-only" type="button" id="exp-reset-layout-btn" title="Reset layout" aria-label="Reset layout">${icons.reset}</button>
         </div>
       </div>
 
       <div class="graph-stage" id="explorer-stage">
-        <div class="graph-legend-bar">
-          ${
-            state.explorerLens === 'overview'
-              ? `<span>Left: 2017-2026 Problem Archive · Right: 13-Chapter Knowledge Graph</span>
-                 <span>Click any year or chapter to zoom in · Click any question to read PDF</span>`
-              : state.explorerLens === 'topics'
-                ? `<span>Click a chapter or topic to zoom in & reveal linked question nodes · Scroll out to return · Drag freely</span>
-                   <span>Hollow ring = cross-chapter bridge</span>`
-                : `<span>Click any year or paper hub to zoom in & show question numbers · Click any question to read PDF</span>`
-          }
-        </div>
+        <nav class="graph-crumbs" id="exp-crumbs" aria-label="Graph location"></nav>
+        <div class="graph-legend-bar">${legendHtml()}</div>
       </div>
     </section>
 
@@ -121,47 +241,88 @@ export function renderExplorerView(container: HTMLElement): void {
 
   const inspector = container.querySelector<HTMLElement>('#explorer-inspector')!;
   const stage = container.querySelector<HTMLElement>('#explorer-stage')!;
+  const crumbsEl = container.querySelector<HTMLElement>('#exp-crumbs')!;
 
-  const inspectorCallbacks: GraphInspectorCallbacks = {
-    onFocusTopic: (tid) => {
-      state.expSelectedId = tid;
-      state.expSelectedType = 'topic';
-      state.expParentId = tid;
-      updateHash(`explorer/${state.explorerLens}/${tid}`);
-      if (kgRenderer && state.explorerLens === 'topics') {
-        kgRenderer.setSelected(tid, true);
-      }
-      mountGraphInspector(inspector, inspectorCallbacks);
-    },
-    onFocusChapter: (cid) => {
-      state.expSelectedId = cid;
-      state.expSelectedType = 'chapter';
-      state.expParentId = cid;
-      updateHash(`explorer/${state.explorerLens}/${cid}`);
-      if (kgRenderer && state.explorerLens === 'topics') {
-        kgRenderer.setSelected(cid, true);
-      }
-      mountGraphInspector(inspector, inspectorCallbacks);
-    },
-    onHighlightQuestionOnGraph: (qid) => {
-      kgRenderer?.setHighlightedQuestion(qid);
-      ygRenderer?.setSelectedQuestion(qid);
-    },
+  const renderCrumbs = () => {
+    const trail = crumbTrail();
+    crumbsEl.innerHTML = trail
+      .map((c, i) =>
+        i === trail.length - 1
+          ? `<span class="graph-crumb is-current" aria-current="location">${escapeHtml(c.label)}</span>`
+          : `<button class="graph-crumb" type="button" data-crumb="${i}">${escapeHtml(c.label)}</button>`
+      )
+      .join('<span class="graph-crumb-sep" aria-hidden="true">›</span>');
+    crumbsEl.classList.toggle('is-root', trail.length === 1);
+    crumbsEl.querySelectorAll<HTMLButtonElement>('[data-crumb]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = trail[Number(btn.dataset.crumb)];
+        focus(c.entity, c.parentId);
+      });
+    });
   };
 
-  // Lens switching
+  /** State, hash, inspector and breadcrumb after the selection changed. */
+  const commit = () => {
+    updateHash(`explorer/${state.explorerLens}${state.expSelectedId ? `/${state.expSelectedId}` : ''}`);
+    renderCrumbs();
+    mountGraphInspector(inspector, inspectorCallbacks);
+    if (state.expSelectedType === 'question') revealInspectorOnPhone(inspector);
+  };
+
+  const setSelection = (entity: GraphEntity | null, parentId?: string | null) => {
+    if (!entity) {
+      state.expSelectedId = null;
+      state.expSelectedType = null;
+      state.expParentId = null;
+    } else if (entity.type === 'question') {
+      selectExplorerQuestion(entity.id, parentId ?? undefined);
+    } else {
+      state.expSelectedId = entity.id;
+      state.expSelectedType = entity.type;
+      state.expParentId = entity.id;
+    }
+  };
+
+  const syncGraph = (camera: SelectOptions['camera']) => {
+    const entity = currentEntity();
+    if (combRenderer) combRenderer.select(entity, { camera });
+    else if (kgRenderer) kgRenderer.select(entity, { camera }, state.expParentId);
+    else if (ygRenderer) ygRenderer.select(entity, { camera });
+  };
+
+  /** Selection from outside the graph: inspector links, breadcrumb, Esc. */
+  const focus = (entity: GraphEntity | null, parentId?: string | null) => {
+    if (entity && !LENS_TYPES[state.explorerLens].includes(entity.type)) {
+      navigateToExplorer({ lens: entity.type === 'year' ? 'years' : 'topics', entityId: entity.id });
+      return;
+    }
+    setSelection(entity, parentId);
+    commit();
+    syncGraph(entity ? 'frame' : 'restore');
+  };
+  focusFromOutside = focus;
+  crumbTrailNow = crumbTrail;
+
+  const inspectorCallbacks: GraphInspectorCallbacks = { onFocus: focus };
+
+  // Lens switching keeps a selection the new lens can show.
   container.querySelectorAll<HTMLButtonElement>('[data-exp-lens]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.explorerLens = btn.dataset.expLens as ExplorerLens;
-      const idSuffix = state.expSelectedId ? `/${state.expSelectedId}` : '';
-      updateHash(`explorer/${state.explorerLens}${idSuffix}`);
+      const lens = btn.dataset.expLens as ExplorerLens;
+      if (lens === state.explorerLens) return;
+      state.explorerLens = lens;
+      if (state.expSelectedType === 'question') {
+        const q = repo.questionById.get(state.expSelectedId!);
+        if (q) state.expParentId = effectiveParent(q);
+      }
       renderExplorerView(container);
+      updateHash(`explorer/${state.explorerLens}${state.expSelectedId ? `/${state.expSelectedId}` : ''}`);
     });
   });
 
-  container.querySelector<HTMLSelectElement>('#comb-links-select')?.addEventListener('change', (e) => {
-    state.expShowAllCrossLinks = (e.target as HTMLSelectElement).value === 'all';
-    combRenderer?.setShowAllCrossLinks(state.expShowAllCrossLinks);
+  container.querySelector<HTMLSelectElement>('#exp-source-select')?.addEventListener('change', (e) => {
+    state.expSource = (e.target as HTMLSelectElement).value;
+    renderExplorerView(container);
   });
 
   container.querySelector<HTMLSelectElement>('#exp-chapter-select')?.addEventListener('change', (e) => {
@@ -184,26 +345,8 @@ export function renderExplorerView(container: HTMLElement): void {
     const btn = e.currentTarget as HTMLButtonElement;
     btn.classList.toggle('is-active', state.expShowTopicQuestions);
     btn.setAttribute('aria-pressed', String(state.expShowTopicQuestions));
-    btn.innerHTML = `<span>Subgraph questions: ${state.expShowTopicQuestions ? 'On' : 'Off'}</span>`;
     kgRenderer?.setShowTopicQuestions(state.expShowTopicQuestions);
-  });
-
-  container.querySelector<HTMLSelectElement>('#exp-year-cat-select')?.addEventListener('change', (e) => {
-    state.expYearCategory = (e.target as HTMLSelectElement).value;
-    renderExplorerView(container);
-  });
-
-  container.querySelector('#exp-clear-btn')?.addEventListener('click', () => {
-    state.expSelectedId = null;
-    state.expSelectedType = null;
-    state.expParentId = null;
-    updateHash(`explorer/${state.explorerLens}`);
-    if (kgRenderer && state.explorerLens === 'topics') {
-      kgRenderer.resetZoomOnly(true);
-      mountGraphInspector(inspector, inspectorCallbacks);
-    } else {
-      renderExplorerView(container);
-    }
+    container.querySelector('.graph-legend-bar')!.innerHTML = legendHtml();
   });
 
   // Mount the active lens renderer
@@ -214,134 +357,58 @@ export function renderExplorerView(container: HTMLElement): void {
   combRenderer = null;
   ygRenderer = null;
 
+  renderCrumbs();
+
   if (state.explorerLens === 'overview') {
-    combRenderer = new CombinedOverviewRenderer(
-      stage,
-      repo.db.chapters,
-      repo.db.topics,
-      repo.db.edges,
-      repo.db.questions,
-      {
-        onSelectTopicOrChapter: (id, type) => {
-          state.expSelectedId = id;
-          state.expSelectedType = type;
-          state.expParentId = id;
-          updateHash(`explorer/overview/${id}`);
-          mountGraphInspector(inspector, inspectorCallbacks);
-        },
-        onSelectQuestion: (qid) => {
-          const q = repo.questionById.get(qid);
-          selectExplorerQuestion(qid, q?.primaryTopicId);
-          updateHash(`explorer/overview/${qid}`);
-          mountGraphInspector(inspector, inspectorCallbacks);
-          revealInspectorOnPhone(inspector);
-        },
-        onClearSelection: () => {
-          state.expSelectedId = null;
-          state.expSelectedType = null;
-          state.expParentId = null;
-          updateHash('explorer/overview');
-          mountGraphInspector(inspector, inspectorCallbacks);
-        },
-      }
-    );
-    combRenderer.render(state.expShowAllCrossLinks);
-
-    container.querySelector('#exp-fit-btn')?.addEventListener('click', () => {
-      combRenderer?.fitToView(true);
-    });
-    container.querySelector('#exp-reset-layout-btn')?.addEventListener('click', () => {
-      combRenderer?.render(state.expShowAllCrossLinks);
-    });
-  } else if (state.explorerLens === 'topics') {
-    kgRenderer = new KnowledgeGraphRenderer(
-      stage,
-      repo.db.chapters,
-      repo.db.topics,
-      repo.db.edges,
-      repo.questionsByTopic,
-      {
-        onSelectNode: (id, nodeType) => {
-          state.expSelectedId = id;
-          state.expSelectedType = nodeType;
-          state.expParentId = id;
-          updateHash(id ? `explorer/topics/${id}` : 'explorer/topics');
-          mountGraphInspector(inspector, inspectorCallbacks);
-        },
-        onSelectQuestion: (qid, parentTopicId) => {
-          selectExplorerQuestion(qid, parentTopicId);
-          updateHash(`explorer/topics/${qid}`);
-          mountGraphInspector(inspector, inspectorCallbacks);
-          revealInspectorOnPhone(inspector);
-        },
-      }
-    );
-    kgRenderer.render(state.expChapterFilter, state.expHighFreqOnly, state.expShowTopicQuestions);
-
-    if (state.expSelectedId) {
-      if (state.expSelectedType === 'question') {
-        const focusTarget =
-          state.expParentId || repo.questionById.get(state.expSelectedId)?.primaryTopicId || null;
-        if (focusTarget) {
-          kgRenderer.setSelected(focusTarget, true);
-          kgRenderer.setHighlightedQuestion(state.expSelectedId);
+    combRenderer = new CombinedOverviewRenderer(stage, repo.db.chapters, repo.db.topics, repo.db.edges, {
+      onSelect: (entity) => {
+        if (entity?.type === 'question') {
+          const q = repo.questionById.get(entity.id)!;
+          setSelection(entity, overviewParentFor(q));
+        } else {
+          setSelection(entity);
         }
-      } else {
-        kgRenderer.setSelected(state.expSelectedId, true);
-      }
-    }
-
-    container.querySelector('#exp-fit-btn')?.addEventListener('click', () => {
-      state.expSelectedId = null;
-      state.expSelectedType = null;
-      state.expParentId = null;
-      updateHash('explorer/topics');
-      kgRenderer?.resetZoomOnly(true);
-      mountGraphInspector(inspector, inspectorCallbacks);
+        commit();
+      },
     });
-
-    container.querySelector('#exp-reset-layout-btn')?.addEventListener('click', () => {
-      state.expSelectedId = null;
-      state.expSelectedType = null;
-      state.expParentId = null;
-      state.expChapterFilter = 'all';
-      state.expHighFreqOnly = false;
-      updateHash('explorer/topics');
-      renderExplorerView(container);
+    combRenderer.render(questions);
+  } else if (state.explorerLens === 'topics') {
+    kgRenderer = new KnowledgeGraphRenderer(stage, repo.db.chapters, repo.db.topics, repo.db.edges, repo.questionsByTopic, {
+      onSelectNode: (id, nodeType) => {
+        setSelection(id && nodeType ? { type: nodeType, id } : null);
+        commit();
+      },
+      onSelectQuestion: (qid, parentTopicId) => {
+        setSelection({ type: 'question', id: qid }, parentTopicId);
+        commit();
+      },
     });
+    kgRenderer.render(state.expChapterFilter, state.expHighFreqOnly, state.expShowTopicQuestions);
   } else {
-    ygRenderer = new QuestionGraphRenderer(
-      stage,
-      repo.db.chapters,
-      repo.db.topics,
-      repo.db.sets,
-      {
-        onSelectQuestion: (qid) => {
-          const q = repo.questionById.get(qid);
-          selectExplorerQuestion(qid, q?.primaryTopicId);
-          updateHash(`explorer/years/${qid}`);
-          mountGraphInspector(inspector, inspectorCallbacks);
-          revealInspectorOnPhone(inspector);
-        },
-      }
-    );
-    ygRenderer.render(
-      'year',
-      yearQuestions,
-      state.expSelectedType === 'question' ? state.expSelectedId : null
-    );
-
-    container.querySelector('#exp-fit-btn')?.addEventListener('click', () => {
-      ygRenderer?.fitToView(true);
+    ygRenderer = new QuestionGraphRenderer(stage, repo.db.chapters, repo.db.topics, repo.db.sets, {
+      onSelect: (entity) => {
+        const q = entity?.type === 'question' ? repo.questionById.get(entity.id) : undefined;
+        setSelection(entity, q ? `year-${q.year}` : undefined);
+        commit();
+      },
     });
-    container.querySelector('#exp-reset-layout-btn')?.addEventListener('click', () => {
-      ygRenderer?.render(
-        'year',
-        yearQuestions,
-        state.expSelectedType === 'question' ? state.expSelectedId : null
-      );
-    });
+    ygRenderer.render(questions);
   }
+  syncGraph('instant');
+
+  container.querySelector('#exp-fit-btn')?.addEventListener('click', () => {
+    combRenderer?.fitToView(true);
+    kgRenderer?.fitToView(true);
+    ygRenderer?.fitToView(true);
+  });
+
+  container.querySelector('#exp-reset-layout-btn')?.addEventListener('click', () => {
+    if (combRenderer) combRenderer.render(questions);
+    if (kgRenderer) kgRenderer.render(state.expChapterFilter, state.expHighFreqOnly, state.expShowTopicQuestions);
+    if (ygRenderer) ygRenderer.render(questions);
+    syncGraph('instant');
+  });
 
   mountGraphInspector(inspector, inspectorCallbacks);
 }
+

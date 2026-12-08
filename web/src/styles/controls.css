@@ -242,6 +242,11 @@
   flex-shrink: 0;
 }
 
+.btn-control.btn-icon-only {
+  width: var(--ctrl-h);
+  padding: 0;
+}
+
 .btn-control:hover:not(:disabled) {
   border-color: var(--border-strong);
   background: var(--surface-subtle);

@@ -25,12 +25,13 @@ web/
     ├── services/
     │   └── pdfRenderer.ts     # PDF.js worker, LRU bitmap cache & neighbor pre-warming
     ├── graphs/
+    │   ├── graphKit.ts        # Shared camera (framing, Esc return), collision-free labels, source glyphs
     │   ├── knowledgeGraph.ts  # D3 3-row Morandi knowledge graph + topic question satellites
-    │   ├── combinedGraph.ts   # D3 panoramic Total Overview (2017-2026 archive <-> topics)
-    │   └── questionGraph.ts   # D3 Question Archive graph (by year & paper sets)
+    │   ├── combinedGraph.ts   # D3 Overview (years <-> chapters); pulls linked nodes beside a selection
+    │   └── questionGraph.ts   # D3 By-year graph (years, papers, questions)
     ├── components/
     │   ├── topbar.ts          # Persistent header, view switcher & instant search dropdown
-    │   ├── graphInspector.ts  # Overview, chapter, topic & inline PDF study drawer
+    │   ├── graphInspector.ts  # Overview, year, chapter, topic & inline PDF study drawer
     │   ├── pdfReaderPane.ts   # Resizable high-res Question / Solution / Scan PDF reader
     │   ├── slidingPill.ts     # FLIP sliding pill indicator for tabs & segmented controls
     │   ├── splitter.ts        # Wide-range resizable split-pane controller

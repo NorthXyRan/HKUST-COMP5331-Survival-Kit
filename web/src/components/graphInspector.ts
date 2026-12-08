@@ -1,14 +1,38 @@
 import type { QuestionItem, SlideDeck } from '../types/course';
 import { escapeHtml, repo } from '../data/repository';
-import { selectExplorerQuestion, state } from '../state/store';
-import { navigateToArchive, navigateToExplorer, navigateToSlide, updateHash } from '../state/router';
+import { state } from '../state/store';
+import { navigateToArchive, navigateToExplorer, navigateToSlide } from '../state/router';
+import { parseYearEntity, type GraphEntity } from '../graphs/graphKit';
 import { mountPdfReaderPane } from './pdfReaderPane';
 import { icons } from './icons';
 
 export interface GraphInspectorCallbacks {
-  onFocusTopic: (topicId: string) => void;
-  onFocusChapter: (chapterId: string) => void;
-  onHighlightQuestionOnGraph: (questionId: string | null) => void;
+  /** Select an entity (null = nothing). For a question, `parentId` is the topic/chapter/year it was opened from. */
+  onFocus: (entity: GraphEntity | null, parentId?: string | null) => void;
+}
+
+function sourceMatches(q: QuestionItem): boolean {
+  return state.expSource === 'all' || q.category === state.expSource;
+}
+
+const byPaperOrder = (a: QuestionItem, b: QuestionItem) =>
+  a.setId.localeCompare(b.setId) || a.code.localeCompare(b.code, undefined, { numeric: true });
+
+function questionRows(items: QuestionItem[]): string {
+  return items
+    .map(
+      (q) => `
+      <li class="clean-list-item">
+        <button class="clean-row-btn" type="button" data-inline-q="${q.id}">
+          <div>
+            <span class="clean-row-title">${escapeHtml(q.label)}: ${escapeHtml(q.title)}</span>
+            <span class="clean-row-sub">${escapeHtml(q.summary)}</span>
+          </div>
+          <span class="clean-row-right tabular">${q.marks ? q.marks + 'm · ' : ''}p.${q.questionStartPage}</span>
+        </button>
+      </li>`
+    )
+    .join('');
 }
 
 export function mountGraphInspector(
@@ -23,18 +47,13 @@ export function mountGraphInspector(
   ) {
     const q = repo.questionById.get(state.expSelectedId)!;
     const parentId = state.expParentId || q.primaryTopicId;
-    const parentTopic = repo.topicById.get(parentId);
-    const parentChapter = repo.chapterById.get(parentId);
+    const parentYear = state.explorerLens === 'years' ? q.year : parseYearEntity(parentId);
+    const parentTopic = parentYear === null ? repo.topicById.get(parentId) : undefined;
+    const parentChapter = parentYear === null ? repo.chapterById.get(parentId) : undefined;
 
     const siblingQuestions =
-      state.explorerLens === 'years'
-        ? repo.db.questions
-            .filter(
-              (item) =>
-                item.year === q.year &&
-                (state.expYearCategory === 'all' || item.category === state.expYearCategory)
-            )
-            .sort((a, b) => a.setId.localeCompare(b.setId) || a.code.localeCompare(b.code, undefined, { numeric: true }))
+      parentYear !== null
+        ? repo.db.questions.filter((item) => item.year === parentYear && sourceMatches(item)).sort(byPaperOrder)
         : parentTopic
           ? [...(repo.questionsByTopic.get(parentTopic.id) ?? [q])].sort((a, b) => b.year - a.year)
           : parentChapter
@@ -45,37 +64,30 @@ export function mountGraphInspector(
                 .sort((a, b) => b.year - a.year)
             : [q];
 
-    const backText =
-      state.explorerLens === 'years'
-        ? 'Overview'
-        : parentTopic || parentChapter
-          ? 'Back'
-          : 'Overview';
+    const parentEntity: GraphEntity | null =
+      parentYear !== null
+        ? { type: 'year', id: `year-${parentYear}` }
+        : parentTopic
+          ? { type: 'topic', id: parentTopic.id }
+          : parentChapter
+            ? { type: 'chapter', id: parentChapter.id }
+            : null;
 
     mountPdfReaderPane(inspector, {
       question: q,
       siblingQuestions,
       docVariant: state.expDocVariant,
       pdfPage: state.expPdfPage,
-      backLabel: backText,
-      onBack: () => {
-        callbacks.onHighlightQuestionOnGraph(null);
-        if (state.explorerLens !== 'years' && parentTopic) {
-          callbacks.onFocusTopic(parentTopic.id);
-        } else if (state.explorerLens !== 'years' && parentChapter) {
-          callbacks.onFocusChapter(parentChapter.id);
-        } else {
-          state.expSelectedId = null;
-          state.expSelectedType = null;
-          mountGraphInspector(inspector, callbacks);
-        }
-      },
-      onSelectSibling: (nextQId) => {
-        selectExplorerQuestion(nextQId, parentId);
-        updateHash(`explorer/${state.explorerLens}/${nextQId}`);
-        callbacks.onHighlightQuestionOnGraph(nextQId);
-        mountGraphInspector(inspector, callbacks);
-      },
+      backLabel:
+        parentYear !== null
+          ? String(parentYear)
+          : parentTopic
+            ? parentTopic.title
+            : parentChapter
+              ? parentChapter.shortTitle
+              : 'Overview',
+      onBack: () => callbacks.onFocus(parentEntity),
+      onSelectSibling: (nextQId) => callbacks.onFocus({ type: 'question', id: nextQId }, parentId),
       onChangeVariant: (variant, defaultPage) => {
         state.expDocVariant = variant;
         state.expPdfPage = defaultPage;
@@ -134,23 +146,7 @@ export function mountGraphInspector(
       return `
         <div class="inspector-section">
           <h3 class="sub-heading tabular">${escapeHtml(heading)} (${items.length})</h3>
-          <ul class="clean-list">
-            ${items
-              .map(
-                (q) => `
-                <li class="clean-list-item">
-                  <button class="clean-row-btn" type="button" data-inline-q="${q.id}">
-                    <div>
-                      <span class="clean-row-title">${escapeHtml(q.label)}: ${escapeHtml(q.title)}</span>
-                      <span class="clean-row-sub">${escapeHtml(q.summary)}</span>
-                    </div>
-                    <span class="clean-row-right tabular">${q.marks ? q.marks + 'm · ' : ''}p.${q.questionStartPage}</span>
-                  </button>
-                </li>
-              `
-              )
-              .join('')}
-          </ul>
+          <ul class="clean-list">${questionRows(items)}</ul>
         </div>
       `;
     };
@@ -212,7 +208,75 @@ export function mountGraphInspector(
     return;
   }
 
-  // 3. Chapter Selected
+  // 3. Year selected
+  const year = state.expSelectedType === 'year' ? parseYearEntity(state.expSelectedId) : null;
+  if (year !== null) {
+    const qs = repo.db.questions.filter((q) => q.year === year && sourceMatches(q)).sort(byPaperOrder);
+    const papers = Array.from(new Set(qs.map((q) => q.setId)))
+      .map((sid) => repo.db.sets.find((s) => s.id === sid))
+      .filter(Boolean) as typeof repo.db.sets;
+    const topicCounts = new Map<string, number>();
+    for (const q of qs) for (const tid of q.topicIds) topicCounts.set(tid, (topicCounts.get(tid) ?? 0) + 1);
+    const topTopics = [...topicCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([tid, n]) => ({ t: repo.topicById.get(tid), n }))
+      .filter((x) => x.t);
+    const marks = qs.reduce((sum, q) => sum + (q.marks ?? 0), 0);
+
+    inspector.innerHTML = `
+      <div class="inspector-body fade-enter">
+        <div class="inspector-section">
+          ${
+            state.explorerLens === 'topics'
+              ? ''
+              : `<div style="margin-bottom:10px">
+                  ${
+                    state.explorerLens === 'overview'
+                      ? `<button class="btn-control" type="button" data-drill-year-lens="${year}">${icons.graph}<span>Open in By year</span></button>`
+                      : ''
+                  }
+                </div>`
+          }
+          <h2 class="section-heading tabular">${year}</h2>
+          <p class="meta-line tabular">
+            ${qs.length} question${qs.length === 1 ? '' : 's'} in ${papers.length} paper${papers.length === 1 ? '' : 's'}${marks ? ` · ${marks} marks in total` : ''}${state.expSource !== 'all' ? ' · filtered by source' : ''}
+          </p>
+        </div>
+
+        ${
+          topTopics.length
+            ? `<div class="inspector-section">
+                <h3 class="sub-heading">Topics tested this year</h3>
+                <div class="nav-pill-list">
+                  ${topTopics
+                    .map(
+                      ({ t, n }) =>
+                        `<button class="nav-pill" type="button" data-focus-topic="${t!.id}"><i class="legend-dot" style="background:${repo.chapterById.get(t!.chapterId)?.color ?? '#94a3b8'}"></i><span>${escapeHtml(t!.title)} <span class="tabular">(${n})</span></span></button>`
+                    )
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
+
+        ${papers
+          .map((p) => {
+            const items = qs.filter((q) => q.setId === p.id);
+            return `
+              <div class="inspector-section">
+                <h3 class="sub-heading tabular">${escapeHtml(p.title)} (${items.length})</h3>
+                <ul class="clean-list">${questionRows(items)}</ul>
+              </div>`;
+          })
+          .join('')}
+      </div>
+    `;
+    bindInspectorLinks(inspector, callbacks, state.expSelectedId!);
+    return;
+  }
+
+  // 4. Chapter Selected
   if (
     state.expSelectedType === 'chapter' &&
     state.expSelectedId &&
@@ -287,7 +351,7 @@ export function mountGraphInspector(
     return;
   }
 
-  // 4. Default Course & Past-Exam Distribution Overview
+  // 5. Default Course & Past-Exam Distribution Overview
   const topTopics = [...repo.db.topics]
     .filter((t) => t.stats.finalCount > 0)
     .sort(
@@ -308,10 +372,10 @@ export function mountGraphInspector(
         <p class="body-copy">
           ${
             state.explorerLens === 'overview'
-              ? 'Left shows 2017-2026 exam, homework, and in-class sets; right shows the 13 course chapters. Click any question to read its PDF here, or switch to By topic / By year to drill down.'
+              ? 'Years and their questions sit on the left, the 13 chapters and their topics on the right. Select a year, question or topic to pull everything linked to it next to it. Questions open here.'
               : state.explorerLens === 'topics'
-                ? 'Click any chapter sphere to zoom in and bloom its linked past questions around each topic, or drag any node to customize your study map.'
-                : 'Click any year or paper hub to zoom into its questions, then click any question node to read its high-resolution PDF and solution here.'
+                ? 'Select a chapter or topic to bring its past questions around it. Questions open here. Drag nodes to rearrange the map.'
+                : 'Select a year or paper to focus it, then a question to read it here.'
           }
         </p>
       </div>
@@ -376,23 +440,25 @@ function bindInspectorLinks(
 
   inspector.querySelectorAll<HTMLButtonElement>('[data-inline-q]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const qid = btn.dataset.inlineQ!;
-      selectExplorerQuestion(qid, currentParentId);
-      updateHash(`explorer/${state.explorerLens}/${qid}`);
-      callbacks.onHighlightQuestionOnGraph(qid);
-      mountGraphInspector(inspector, callbacks);
+      callbacks.onFocus({ type: 'question', id: btn.dataset.inlineQ! }, currentParentId);
     });
   });
 
   inspector.querySelectorAll<HTMLButtonElement>('[data-focus-topic]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      callbacks.onFocusTopic(btn.dataset.focusTopic!);
+      callbacks.onFocus({ type: 'topic', id: btn.dataset.focusTopic! });
     });
   });
 
   inspector.querySelectorAll<HTMLButtonElement>('[data-focus-chapter]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      callbacks.onFocusChapter(btn.dataset.focusChapter!);
+      callbacks.onFocus({ type: 'chapter', id: btn.dataset.focusChapter! });
+    });
+  });
+
+  inspector.querySelectorAll<HTMLButtonElement>('[data-drill-year-lens]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      navigateToExplorer({ lens: 'years', entityId: `year-${btn.dataset.drillYearLens!}` });
     });
   });
 

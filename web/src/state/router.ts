@@ -1,5 +1,6 @@
 import type { ArchiveTab, ExplorerLens } from '../types/course';
 import { repo } from '../data/repository';
+import { parseYearEntity } from '../graphs/graphKit';
 import {
   selectArchiveQuestion,
   selectExplorerQuestion,
@@ -26,9 +27,14 @@ export function syncStateFromHash(): void {
 
   if (head === 'explorer' || head === 'graph') {
     state.view = 'explorer';
+    // The hash is the source of truth for the selection (e.g. after the browser's back button).
+    state.expSelectedId = null;
+    state.expSelectedType = null;
+    state.expParentId = null;
     const sub = parts[1];
     if (!sub || sub === 'overview' || sub === 'combined') {
       state.explorerLens = 'overview';
+      if (parts[2]) applyExplorerEntity(parts[2]);
     } else if (sub === 'topics') {
       state.explorerLens = 'topics';
       if (parts[2]) applyExplorerEntity(parts[2]);
@@ -64,7 +70,11 @@ export function syncStateFromHash(): void {
 }
 
 function applyExplorerEntity(entityId: string): void {
-  if (repo.topicById.has(entityId)) {
+  if (parseYearEntity(entityId) !== null) {
+    state.expSelectedId = entityId;
+    state.expSelectedType = 'year';
+    state.expParentId = entityId;
+  } else if (repo.topicById.has(entityId)) {
     state.expSelectedId = entityId;
     state.expSelectedType = 'topic';
     state.expParentId = entityId;
@@ -91,6 +101,10 @@ export function navigateToExplorer(opts?: {
       state.expSelectedId = null;
       state.expSelectedType = null;
       state.expParentId = null;
+    } else if (parseYearEntity(opts.entityId) !== null) {
+      state.expSelectedId = opts.entityId;
+      state.expSelectedType = 'year';
+      state.expParentId = opts.entityId;
     } else if (repo.topicById.has(opts.entityId)) {
       const t = repo.topicById.get(opts.entityId)!;
       state.expSelectedId = t.id;

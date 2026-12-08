@@ -1,6 +1,19 @@
 import * as d3 from 'd3';
 import type { Chapter, QuestionItem, TopicEdge, TopicNode } from '../types/course';
 import { graphScaleFloor } from '../components/viewport';
+import {
+  GraphCamera,
+  boxOf,
+  placeLabels,
+  questionBadge,
+  rafThrottle,
+  sourceGlyph,
+  sourceStyle,
+  type GraphEntity,
+  type LabelSpec,
+  type Pt,
+  type SelectOptions,
+} from './graphKit';
 
 interface SimNode extends d3.SimulationNodeDatum {
   id: string;
@@ -46,36 +59,34 @@ export interface KnowledgeGraphCallbacks {
   onSelectQuestion: (questionId: string, parentTopicId: string) => void;
 }
 
-function compactQuestionBadge(q: QuestionItem): string {
-  const yr2 = String(q.year).slice(-2);
-  if (q.category === 'final') return `${yr2}F ${q.code}`;
-  if (q.category === 'inclass') {
-    const exMatch = q.label.match(/Ex\d+/i);
-    const ex = exMatch ? exMatch[0] : 'Ex';
-    return q.label.includes(' Q') ? `${ex} ${q.code}` : `${yr2}F ${ex}`;
-  }
-  if (q.category === 'homework') {
-    const hwMatch = q.label.match(/HW\d+/i);
-    return `${yr2}F ${hwMatch ? hwMatch[0] : 'HW'} ${q.code}`;
-  }
-  return `${yr2} ${q.course.slice(0, 4)} ${q.code}`;
+const INK = '#0f172a';
+const LINK = '#c3ccd8';
+const MAX_FRAME_SCALE = 1.6;
+const SAT_R = 7;
+
+function linkEnd(v: string | SimNode): string {
+  return typeof v === 'string' ? v : v.id;
 }
 
 export class KnowledgeGraphRenderer {
   private svg: d3.Selection<SVGSVGElement, unknown, null, undefined>;
   private gRoot: d3.Selection<SVGGElement, unknown, null, undefined>;
 
-  // Explicit bottom-to-top SVG painter layers so Chapter titles ALWAYS sit on top!
+  // Bottom-to-top painter layers
+  private gRegions!: d3.Selection<SVGGElement, unknown, null, undefined>;
   private gLinks!: d3.Selection<SVGGElement, unknown, null, undefined>;
   private gQuestionLinks!: d3.Selection<SVGGElement, unknown, null, undefined>;
   private gTopicNodes!: d3.Selection<SVGGElement, unknown, null, undefined>;
-  private gQuestionNodes!: d3.Selection<SVGGElement, unknown, null, undefined>;
   private gChapterNodes!: d3.Selection<SVGGElement, unknown, null, undefined>;
-  private gSubLabels!: d3.Selection<SVGGElement, unknown, null, undefined>;
-  private gChapterLabels!: d3.Selection<SVGGElement, unknown, null, undefined>;
+  private gQuestionNodes!: d3.Selection<SVGGElement, unknown, null, undefined>;
+  private gLabels!: d3.Selection<SVGGElement, unknown, null, undefined>;
+
+  private labelSel: d3.Selection<SVGTextElement, LabelSpec, SVGGElement, unknown> | null = null;
+  private regionSel: d3.Selection<SVGCircleElement, SimNode, SVGGElement, unknown> | null = null;
 
   private tooltip: HTMLDivElement;
   private zoomBehavior: d3.ZoomBehavior<SVGSVGElement, unknown>;
+  private camera: GraphCamera;
   private simulation: d3.Simulation<SimNode, SimLink> | null = null;
   private nodes: SimNode[] = [];
   private links: SimLink[] = [];
@@ -84,16 +95,14 @@ export class KnowledgeGraphRenderer {
   private selectedId: string | null = null;
   private selectedQuestionId: string | null = null;
   private focusedChapterId: string | null = null;
+  private filterChapterId: string | null = null;
   private hoveredId: string | null = null;
   private showTopicQuestions = true;
-
-  private overviewScale = 0.7;
-  private currentScale = 0.7;
-  private isProgrammaticZoom = false;
 
   private width = 960;
   private height = 680;
   private resizeObserver: ResizeObserver | null = null;
+  private scheduleLabels: () => void;
 
   constructor(
     private container: HTMLElement,
@@ -104,8 +113,8 @@ export class KnowledgeGraphRenderer {
     private callbacks: KnowledgeGraphCallbacks
   ) {
     const rect = container.getBoundingClientRect();
-    this.width = Math.max(360, rect.width || 960);
-    this.height = Math.max(360, rect.height || 680);
+    this.width = Math.max(320, rect.width || 960);
+    this.height = Math.max(320, rect.height || 680);
 
     this.svg = d3
       .select(container)
@@ -119,37 +128,27 @@ export class KnowledgeGraphRenderer {
 
     this.gRoot = this.svg.append('g');
     this.initLayers();
+    this.scheduleLabels = rafThrottle(() => this.layoutLabels());
 
     this.zoomBehavior = d3
       .zoom<SVGSVGElement, unknown>()
-      .scaleExtent([graphScaleFloor(0.32, this.width), 3.4])
+      .scaleExtent([graphScaleFloor(0.3, this.width), 3.4])
       .on('zoom', (event) => {
         this.gRoot.attr('transform', event.transform.toString());
-        const prevScale = this.currentScale;
-        this.currentScale = event.transform.k;
-
-        if (!this.isProgrammaticZoom && event.sourceEvent) {
-          if (
-            this.focusedChapterId &&
-            this.currentScale < prevScale &&
-            this.currentScale <= this.overviewScale * 1.24
-          ) {
-            this.focusedChapterId = null;
-            this.selectedId = null;
-            this.selectedQuestionId = null;
-            this.renderQuestionSatellites();
-            this.callbacks.onSelectNode(null, null);
-          }
-          this.updateVisualHierarchy();
-        }
+        this.scheduleLabels();
       });
 
-    this.svg.call(this.zoomBehavior);
+    this.svg.call(this.zoomBehavior).on('dblclick.zoom', null);
+    this.camera = new GraphCamera(this.svg, this.zoomBehavior, container, () => ({
+      width: this.width,
+      height: this.height,
+    }));
+
+    // Blank click: deselect only, the camera stays put.
     this.svg.on('click', (event) => {
-      if (event.target === this.svg.node()) {
-        this.resetZoomOnly(true);
-        this.callbacks.onSelectNode(null, null);
-      }
+      if (event.target !== this.svg.node() || !this.selectedId) return;
+      this.select(null, { camera: 'none' });
+      this.callbacks.onSelectNode(null, null);
     });
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -169,16 +168,11 @@ export class KnowledgeGraphRenderer {
           this.width = newW;
           this.height = newH;
           this.svg.attr('viewBox', `0 0 ${this.width} ${this.height}`);
-          const svgNode = this.svg.node();
-          if (svgNode && !this.isProgrammaticZoom) {
-            const cur = d3.zoomTransform(svgNode);
-            this.isProgrammaticZoom = true;
-            this.svg.call(
-              this.zoomBehavior.transform,
-              d3.zoomIdentity.translate(cur.x + dx, cur.y + dy).scale(cur.k)
-            );
-            this.isProgrammaticZoom = false;
-          }
+          const cur = this.camera.current();
+          this.svg.call(
+            this.zoomBehavior.transform,
+            d3.zoomIdentity.translate(cur.x + dx, cur.y + dy).scale(cur.k)
+          );
         });
       });
       this.resizeObserver.observe(container);
@@ -189,17 +183,18 @@ export class KnowledgeGraphRenderer {
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.simulation?.stop();
+    this.svg.interrupt();
   }
 
   private initLayers(): void {
     this.gRoot.selectAll('*').remove();
+    this.gRegions = this.gRoot.append('g').attr('class', 'kg-layer-regions');
     this.gLinks = this.gRoot.append('g').attr('class', 'kg-layer-links');
     this.gQuestionLinks = this.gRoot.append('g').attr('class', 'kg-layer-qlinks');
     this.gTopicNodes = this.gRoot.append('g').attr('class', 'kg-layer-topics');
-    this.gQuestionNodes = this.gRoot.append('g').attr('class', 'kg-layer-questions');
     this.gChapterNodes = this.gRoot.append('g').attr('class', 'kg-layer-chapters');
-    this.gSubLabels = this.gRoot.append('g').attr('class', 'kg-layer-sublabels');
-    this.gChapterLabels = this.gRoot.append('g').attr('class', 'kg-layer-chapter-labels');
+    this.gQuestionNodes = this.gRoot.append('g').attr('class', 'kg-layer-questions');
+    this.gLabels = this.gRoot.append('g').attr('class', 'kg-layer-labels');
   }
 
   public setShowTopicQuestions(enabled: boolean): void {
@@ -212,8 +207,10 @@ export class KnowledgeGraphRenderer {
     this.gQuestionNodes
       .selectAll<SVGGElement, QuestionSatellite>('g.q-sat')
       .select('.q-sat-shape')
-      .attr('stroke', (d) => (d.questionId === questionId ? '#0f172a' : d.category === 'final' ? '#ffffff' : d.color))
-      .attr('stroke-width', (d) => (d.questionId === questionId ? 2.8 : 1.6));
+      .attr('stroke', (d) => (d.questionId === questionId ? INK : sourceStyle(d.category, d.color).stroke))
+      .attr('stroke-width', (d) =>
+        d.questionId === questionId ? 2.6 : sourceStyle(d.category, d.color).strokeWidth
+      );
   }
 
   public render(filterChapterId: string, highFreqOnly: boolean, showQuestions = true): void {
@@ -222,6 +219,9 @@ export class KnowledgeGraphRenderer {
       this.simulation.stop();
     }
     this.initLayers();
+    this.selectedId = null;
+    this.selectedQuestionId = null;
+    this.activeSatellites = [];
 
     const activeChapters = this.chapters.filter(
       (c) => filterChapterId === 'all' || c.id === filterChapterId
@@ -238,7 +238,8 @@ export class KnowledgeGraphRenderer {
       (c) => visibleTopics.some((t) => t.chapterId === c.id) || filterChapterId === c.id
     );
 
-    this.focusedChapterId = filterChapterId !== 'all' ? filterChapterId : null;
+    this.filterChapterId = filterChapterId !== 'all' ? filterChapterId : null;
+    this.focusedChapterId = this.filterChapterId;
 
     const chapterById = new Map(this.chapters.map((c) => [c.id, c]));
     const cx = this.width / 2;
@@ -254,14 +255,14 @@ export class KnowledgeGraphRenderer {
     this.nodes = [];
     for (const ch of visibleChapters) {
       const anchor = chapterAnchors.get(ch.id) || { x: cx, y: cy };
-      const r = 36 + Math.min(8, Math.sqrt(ch.stats.finalQuestionCount) * 1.4);
+      const r = 30 + Math.min(8, Math.sqrt(ch.stats.finalQuestionCount) * 1.4);
       this.nodes.push({
         id: ch.id,
         nodeType: 'chapter',
         chapterId: ch.id,
         title: `${ch.code} · ${ch.title}`,
         shortLabel: ch.shortTitle,
-        metaText: `${ch.stats.topicCount} topics · ${ch.stats.finalQuestionCount} final Qs (${ch.stats.finalTotalMarks}m)`,
+        metaText: `${ch.stats.topicCount} topics · ${ch.stats.finalQuestionCount} final questions (${ch.stats.finalTotalMarks} marks)`,
         baseColor: ch.color,
         radius: r,
         heatScore: 1,
@@ -285,7 +286,7 @@ export class KnowledgeGraphRenderer {
       const bridgeTopics = chTopics.filter((t) => t.kind === 'cross-method');
 
       localTopics.forEach((t, idx) => {
-        // Fan satellites strictly in the lower/side arc [0.14*PI, 0.86*PI] so 12-o'clock title crown stays 100% open!
+        // Fan topics over the lower arc so the chapter title above the sphere stays clear.
         const n = localTopics.length;
         const startAngle = Math.PI * 0.14;
         const endAngle = Math.PI * 0.86;
@@ -295,7 +296,7 @@ export class KnowledgeGraphRenderer {
         const ax = chAnchor.x + Math.cos(angle) * orbitR;
         const ay = chAnchor.y + Math.sin(angle) * orbitR;
         const yearHits = t.stats.finalYears.length;
-        const r = 10 + t.stats.heatScore * 6.5;
+        const r = 9 + t.stats.heatScore * 6;
 
         const cleanShort =
           t.title.replace(/\s*\(.*?\)/g, '').split(':')[0].split('&')[0].trim() || t.title;
@@ -305,11 +306,11 @@ export class KnowledgeGraphRenderer {
           nodeType: 'topic',
           chapterId: cid,
           title: t.title,
-          shortLabel: cleanShort.length > 25 ? `${cleanShort.slice(0, 23)}...` : cleanShort,
+          shortLabel: cleanShort.length > 26 ? `${cleanShort.slice(0, 24)}…` : cleanShort,
           metaText:
             yearHits > 0
-              ? `Tested in ${yearHits}/9 finals (${t.stats.finalMarks}m) · ${t.stats.totalQuestions} linked Qs`
-              : `${t.stats.totalQuestions} homework/in-class items`,
+              ? `Tested in ${yearHits}/9 finals (${t.stats.finalMarks} marks) · ${t.stats.totalQuestions} questions`
+              : `${t.stats.totalQuestions} homework / in-class questions`,
           baseColor: chColor,
           radius: r,
           heatScore: t.stats.heatScore,
@@ -345,9 +346,9 @@ export class KnowledgeGraphRenderer {
           chapterId: cid,
           title: t.title,
           shortLabel: t.shortBridgeLabel || t.title.split(' ')[0],
-          metaText: `Cross-chapter bridge · Tested in ${yearHits}/9 finals (${t.stats.finalMarks}m)`,
+          metaText: `Links ${targets.length} chapters · Tested in ${yearHits}/9 finals (${t.stats.finalMarks} marks)`,
           baseColor: chColor,
-          radius: 15,
+          radius: 12,
           heatScore: t.stats.heatScore,
           yearHits,
           isCrossMethod: true,
@@ -365,22 +366,12 @@ export class KnowledgeGraphRenderer {
 
     for (const t of visibleTopics) {
       if (nodeIds.has(t.chapterId)) {
-        this.links.push({
-          source: t.chapterId,
-          target: t.id,
-          kind: 'hierarchy',
-          label: 'contains',
-        });
+        this.links.push({ source: t.chapterId, target: t.id, kind: 'hierarchy', label: 'contains' });
       }
       if (t.kind === 'cross-method' && t.bridgeTargets) {
         for (const targetChap of t.bridgeTargets) {
           if (targetChap !== t.chapterId && nodeIds.has(targetChap)) {
-            this.links.push({
-              source: t.id,
-              target: targetChap,
-              kind: 'bridge-chapter',
-              label: 'bridges to',
-            });
+            this.links.push({ source: t.id, target: targetChap, kind: 'bridge-chapter', label: 'bridges to' });
           }
         }
       }
@@ -388,51 +379,49 @@ export class KnowledgeGraphRenderer {
 
     for (const e of this.edges) {
       if (nodeIds.has(e.source) && nodeIds.has(e.target)) {
-        this.links.push({
-          source: e.source,
-          target: e.target,
-          kind: e.type,
-          label: e.label,
-        });
+        this.links.push({ source: e.source, target: e.target, kind: e.type, label: e.label });
       }
     }
 
     const chapterNodesData = this.nodes.filter((n) => n.nodeType === 'chapter');
     const topicNodesData = this.nodes.filter((n) => n.nodeType === 'topic');
 
-    // Layer 1: Links
+    this.regionSel = this.gRegions
+      .selectAll<SVGCircleElement, SimNode>('circle')
+      .data(chapterNodesData, (d) => d.id)
+      .join('circle')
+      .attr('class', 'g-fade')
+      .attr('fill', (d) => d.baseColor)
+      .attr('fill-opacity', 0.065);
+
     const linkPaths = this.gLinks
       .selectAll<SVGLineElement, SimLink>('line')
       .data(this.links)
       .join('line')
-      .attr('stroke', (d) =>
-        d.kind === 'bridge-chapter' || d.kind === 'cross-method' ? '#b8b0cc' : '#cbd5e1'
-      )
-      .attr('stroke-width', (d) =>
-        d.kind === 'hierarchy' ? 1.35 : d.kind === 'bridge-chapter' ? 1.45 : 1.15
-      )
-      .attr('stroke-dasharray', (d) => (d.kind === 'contrasts' ? '4 4' : null));
+      .attr('class', 'g-fade')
+      .attr('stroke', (d) => (d.kind === 'bridge-chapter' || d.kind === 'cross-method' ? '#b8b0cc' : LINK))
+      .attr('stroke-width', (d) => (d.kind === 'hierarchy' ? 1.3 : 1.15))
+      .attr('stroke-dasharray', (d) => (d.kind === 'hierarchy' ? null : d.kind === 'contrasts' ? '4 4' : '3 3'));
 
-    // Layer 3: Topic circles
     const topicEls = this.gTopicNodes
       .selectAll<SVGGElement, SimNode>('g.topic-node')
       .data(topicNodesData, (d) => d.id)
       .join('g')
-      .attr('class', 'topic-node')
-      .attr('cursor', 'grab');
+      .attr('class', 'topic-node g-fade')
+      .attr('cursor', 'pointer');
 
     topicEls
       .append('circle')
       .attr('class', 'node-core')
       .attr('r', (d) => d.radius)
-      .attr('fill', (d) => (d.isCrossMethod ? '#f6f3fa' : d.baseColor))
+      .attr('fill', (d) => (d.isCrossMethod ? '#ffffff' : d.baseColor))
       .attr('stroke', (d) => (d.isCrossMethod ? '#8a79a6' : '#ffffff'))
-      .attr('stroke-width', (d) => (d.isCrossMethod ? 2.6 : 1.6));
+      .attr('stroke-width', (d) => (d.isCrossMethod ? 2.4 : 1.5));
 
     topicEls
       .filter((d) => !d.isCrossMethod && d.yearHits >= 2)
       .append('text')
-      .attr('class', 'node-badge')
+      .attr('class', 'node-badge tabular')
       .attr('text-anchor', 'middle')
       .attr('dy', '0.35em')
       .attr('font-size', 8.5)
@@ -441,13 +430,12 @@ export class KnowledgeGraphRenderer {
       .attr('pointer-events', 'none')
       .text((d) => `${d.yearHits}y`);
 
-    // Layer 5: Chapter spheres (above topic circles!)
     const chapterEls = this.gChapterNodes
       .selectAll<SVGGElement, SimNode>('g.chapter-node')
       .data(chapterNodesData, (d) => d.id)
       .join('g')
-      .attr('class', 'chapter-node')
-      .attr('cursor', 'grab');
+      .attr('class', 'chapter-node g-fade')
+      .attr('cursor', 'pointer');
 
     chapterEls
       .append('circle')
@@ -457,64 +445,21 @@ export class KnowledgeGraphRenderer {
       .attr('stroke', '#ffffff')
       .attr('stroke-width', 2.4);
 
-    // Layer 6: Topic & Bridge Labels (in separate layer above spheres, below Chapter Titles!)
-    const topicLabelEls = this.gSubLabels
-      .selectAll<SVGTextElement, SimNode>('text.topic-label')
-      .data(topicNodesData, (d) => d.id)
+    this.labelSel = this.gLabels
+      .selectAll<SVGTextElement, LabelSpec>('text')
+      .data(this.nodes.map((n) => this.labelSpec(n, 1)))
       .join('text')
-      .attr('class', 'topic-label')
-      .attr('text-anchor', 'middle')
-      .attr('font-size', (d) => (d.isCrossMethod ? 12 : 11))
-      .attr('font-weight', (d) => (d.isCrossMethod ? 600 : 500))
-      .attr('fill', '#334155')
-      .attr('paint-order', 'stroke')
-      .attr('stroke', '#ffffff')
-      .attr('stroke-width', 3.6)
-      .attr('stroke-linejoin', 'round')
-      .attr('pointer-events', 'none')
-      .text((d) => d.shortLabel);
+      .attr('class', 'g-label')
+      .attr('fill', (_d, i) => (this.nodes[i].nodeType === 'chapter' ? INK : '#334155'))
+      .style('opacity', 0);
 
-    // Layer 7 (ABSOLUTE TOPMOST): Chapter Big Titles — NEVER occluded by any circle or sub-label!
-    const chapterLabelEls = this.gChapterLabels
-      .selectAll<SVGTextElement, SimNode>('text.chapter-title-label')
-      .data(chapterNodesData, (d) => d.id)
-      .join('text')
-      .attr('class', 'chapter-title-label')
-      .attr('text-anchor', 'middle')
-      .attr('font-size', 16)
-      .attr('font-weight', 700)
-      .attr('fill', '#0f172a')
-      .attr('paint-order', 'stroke')
-      .attr('stroke', '#ffffff')
-      .attr('stroke-width', 4.5)
-      .attr('stroke-linejoin', 'round')
-      .attr('pointer-events', 'none')
-      .text((d) => d.shortLabel);
-
-    // Shared interaction handlers for chapters and topics
     const bindNodeInteractions = (sel: d3.Selection<SVGGElement, SimNode, SVGGElement, unknown>) => {
       sel
         .on('click', (event, d) => {
           event.stopPropagation();
-          this.selectedQuestionId = null;
-          if (d.nodeType === 'chapter') {
-            if (this.focusedChapterId === d.id && this.selectedId === d.id) {
-              this.resetZoomOnly(true);
-              this.callbacks.onSelectNode(null, null);
-            } else {
-              this.selectedId = d.id;
-              this.focusedChapterId = d.id;
-              this.renderQuestionSatellites();
-              this.focusChapterCluster(d.id, true);
-              this.callbacks.onSelectNode(d.id, 'chapter');
-            }
-          } else {
-            this.selectedId = d.id;
-            this.focusedChapterId = d.chapterId;
-            this.renderQuestionSatellites();
-            this.focusTopicWithQuestions(d, true);
-            this.callbacks.onSelectNode(d.id, 'topic');
-          }
+          if (this.selectedId === d.id && !this.selectedQuestionId) return;
+          this.selectNode(d, 'frame');
+          this.callbacks.onSelectNode(d.id, d.nodeType);
         })
         .on('mouseenter', (event, d) => {
           this.hoveredId = d.id;
@@ -532,9 +477,10 @@ export class KnowledgeGraphRenderer {
     bindNodeInteractions(chapterEls);
     bindNodeInteractions(topicEls);
 
-    // Sticky Free Drag
+    // Sticky free drag
     const drag = d3
       .drag<SVGGElement, SimNode>()
+      .clickDistance(4)
       .on('start', (event, d) => {
         if (!event.active && this.simulation) this.simulation.alphaTarget(0.22).restart();
         d.fx = d.x;
@@ -551,12 +497,7 @@ export class KnowledgeGraphRenderer {
 
         if (d.nodeType === 'chapter') {
           for (const child of this.nodes) {
-            if (
-              child.nodeType === 'topic' &&
-              child.chapterId === d.id &&
-              !child.isCrossMethod &&
-              !child.userPinned
-            ) {
+            if (child.nodeType === 'topic' && child.chapterId === d.id && !child.isCrossMethod && !child.userPinned) {
               child.anchorX += dx;
               child.anchorY += dy;
               if (child.x !== undefined) child.x += dx;
@@ -576,21 +517,20 @@ export class KnowledgeGraphRenderer {
     chapterEls.call(drag);
     topicEls.call(drag);
 
-    // Custom force: strictly keep child satellites out of the Chapter Title Exclusion Zone above each Chapter sphere!
+    // Keep topics out of the strip right above each chapter sphere, where its title sits.
     const enforceChapterTitleClearance = () => {
       for (const ch of chapterNodesData) {
         const cxPos = ch.x ?? ch.anchorX;
         const cyPos = ch.y ?? ch.anchorY;
-        const boxHalfW = Math.max(92, ch.shortLabel.length * 5.2);
-        const boxTop = cyPos - ch.radius - 44;
-        const boxBottom = cyPos - ch.radius + 10;
+        const boxHalfW = Math.max(80, ch.shortLabel.length * 4.6);
+        const boxTop = cyPos - ch.radius - 36;
+        const boxBottom = cyPos - ch.radius + 8;
 
         for (const t of topicNodesData) {
           if (t.userPinned) continue;
           const tx = t.x ?? t.anchorX;
           const ty = t.y ?? t.anchorY;
           if (Math.abs(tx - cxPos) < boxHalfW && ty > boxTop && ty < boxBottom) {
-            // Push cleanly below the title exclusion box and slightly outward
             t.y = boxBottom + 8;
             if (t.vy !== undefined && t.vy < 0) t.vy = 0;
             const sign = tx >= cxPos ? 1 : -1;
@@ -611,14 +551,8 @@ export class KnowledgeGraphRenderer {
 
       topicEls.attr('transform', (d) => `translate(${d.x ?? 0},${d.y ?? 0})`);
       chapterEls.attr('transform', (d) => `translate(${d.x ?? 0},${d.y ?? 0})`);
-
-      topicLabelEls
-        .attr('x', (d) => d.x ?? 0)
-        .attr('y', (d) => (d.y ?? 0) + (d.isCrossMethod ? -(d.radius + 8) : d.radius + 14));
-
-      chapterLabelEls
-        .attr('x', (d) => d.x ?? 0)
-        .attr('y', (d) => (d.y ?? 0) - (d.radius + 14));
+      this.syncRegions();
+      this.scheduleLabels();
     };
 
     this.simulation = d3
@@ -631,10 +565,7 @@ export class KnowledgeGraphRenderer {
           .distance((l) => (l.kind === 'hierarchy' ? 88 : l.kind === 'bridge-chapter' ? 150 : 138))
           .strength((l) => (l.kind === 'hierarchy' ? 0.52 : l.kind === 'bridge-chapter' ? 0.14 : 0.07))
       )
-      .force(
-        'charge',
-        d3.forceManyBody<SimNode>().strength((d) => (d.nodeType === 'chapter' ? -390 : -150))
-      )
+      .force('charge', d3.forceManyBody<SimNode>().strength((d) => (d.nodeType === 'chapter' ? -390 : -150)))
       .force(
         'collide',
         d3
@@ -660,29 +591,40 @@ export class KnowledgeGraphRenderer {
     this.simulation.tick(140);
     this.simulation.stop();
     syncPositionsToDom();
+    // Style before the first layout read, so nothing fades in from full opacity.
+    this.updateVisualHierarchy();
 
-    setTimeout(() => {
-      if (this.selectedId) {
-        this.setSelected(this.selectedId, true);
-      } else if (this.focusedChapterId) {
-        this.renderQuestionSatellites();
-        this.focusChapterCluster(this.focusedChapterId, false);
-      } else {
-        this.fitToView(false);
-      }
-      this.updateVisualHierarchy();
-    }, 20);
+    this.fitToView(false);
+    if (this.focusedChapterId) {
+      this.renderQuestionSatellites();
+      this.camera.frame(this.focusBox(), MAX_FRAME_SCALE, { instant: true });
+    }
+    this.updateVisualHierarchy();
   }
 
-  /* -------- Question Satellites Blooming Around Focused Sub-Graphs -------- */
+  private syncRegions(): void {
+    if (!this.regionSel) return;
+    const reach = new Map<string, number>();
+    for (const n of this.nodes) {
+      if (n.nodeType !== 'topic' || n.isCrossMethod) continue;
+      const ch = this.nodes.find((c) => c.id === n.chapterId);
+      if (!ch) continue;
+      const d = Math.hypot((n.x ?? 0) - (ch.x ?? 0), (n.y ?? 0) - (ch.y ?? 0)) + n.radius;
+      reach.set(ch.id, Math.max(reach.get(ch.id) ?? 0, d));
+    }
+    this.regionSel
+      .attr('cx', (d) => d.x ?? 0)
+      .attr('cy', (d) => d.y ?? 0)
+      .attr('r', (d) => Math.max(d.radius + 20, (reach.get(d.id) ?? 0) + 14));
+  }
+
+  /* -------- Question satellites around the focused subgraph -------- */
 
   private computeSatellites(): QuestionSatellite[] {
     if (!this.showTopicQuestions || !this.focusedChapterId) return [];
 
     const activeTopicNode =
-      this.selectedId && !this.selectedId.startsWith('C')
-        ? this.nodes.find((n) => n.id === this.selectedId)
-        : null;
+      this.selectedId ? this.nodes.find((n) => n.id === this.selectedId && n.nodeType === 'topic') : null;
 
     const chapterNode = this.nodes.find((n) => n.id === this.focusedChapterId);
     const chX = chapterNode?.x ?? this.width / 2;
@@ -693,15 +635,14 @@ export class KnowledgeGraphRenderer {
       : this.nodes.filter((n) => n.nodeType === 'topic' && n.chapterId === this.focusedChapterId);
 
     const satellites: QuestionSatellite[] = [];
-    const perTopicCap = activeTopicNode ? 18 : 5;
+    const perTopicCap = activeTopicNode ? 26 : 5;
 
     for (const tNode of targetTopics) {
       const tx = tNode.x ?? tNode.anchorX;
       const ty = tNode.y ?? tNode.anchorY;
-      // Outward vector pointing away from the Chapter sphere so question satellites never cross the center!
+      // Point away from the chapter sphere, never straight up into its title.
       let outAngle = Math.atan2(ty - chY, tx - chX);
-      if (!Number.isFinite(outAngle)) outAngle = Math.PI * 0.5;
-      // Avoid pointing straight up into the 12-o'clock Chapter Title!
+      if (!Number.isFinite(outAngle) || (tx === chX && ty === chY)) outAngle = Math.PI * 0.5;
       if (outAngle > -Math.PI * 0.78 && outAngle < -Math.PI * 0.22) {
         outAngle = outAngle < -Math.PI * 0.5 ? -Math.PI * 0.82 : -Math.PI * 0.18;
       }
@@ -713,37 +654,98 @@ export class KnowledgeGraphRenderer {
       const slice = rawQs.slice(0, perTopicCap);
       if (slice.length === 0) continue;
 
-      const innerCap = activeTopicNode ? 9 : 5;
-      slice.forEach((q, idx) => {
-        const isSecondRing = idx >= innerCap;
-        const ringIdx = isSecondRing ? idx - innerCap : idx;
-        const ringCount = isSecondRing ? slice.length - innerCap : Math.min(innerCap, slice.length);
-        const arcSpan = activeTopicNode
-          ? Math.min(Math.PI * 1.45, Math.max(0.65, (ringCount - 1) * 0.34))
-          : Math.min(Math.PI * 0.92, Math.max(0.45, (ringCount - 1) * 0.3));
-        const offset =
-          ringCount === 1 ? 0 : -arcSpan / 2 + (ringIdx / Math.max(1, ringCount - 1)) * arcSpan;
-        const angle = outAngle + offset;
-        const dist = (isSecondRing ? 94 : 58) + tNode.radius;
-
-        satellites.push({
-          id: `sat-${tNode.id}-${q.id}`,
-          questionId: q.id,
-          topicId: tNode.id,
-          shortCode: compactQuestionBadge(q),
-          fullTitle: `${q.label}: ${q.title}`,
-          metaText: `${q.semester}${q.marks ? ' · ' + q.marks + ' marks' : ''} · Click to view PDF & solution`,
-          category: q.category,
-          color: tNode.baseColor,
-          originX: tx,
-          originY: ty,
-          x: tx + Math.cos(angle) * dist,
-          y: ty + Math.sin(angle) * dist,
-        });
-      });
+      // Rings of growing radius; each ring holds as many as fit at ~30 units apart.
+      let placed = 0;
+      let ring = 0;
+      const span = activeTopicNode ? Math.PI * 1.5 : Math.PI * 0.9;
+      while (placed < slice.length) {
+        const dist = tNode.radius + 44 + ring * 38;
+        const step = 40 / dist;
+        const cap = Math.max(1, Math.floor(span / step) + 1);
+        const count = Math.min(cap, slice.length - placed);
+        for (let j = 0; j < count; j++) {
+          const q = slice[placed + j];
+          const angle = outAngle + (j - (count - 1) / 2) * step;
+          satellites.push({
+            id: `sat-${tNode.id}-${q.id}`,
+            questionId: q.id,
+            topicId: tNode.id,
+            shortCode: questionBadge(q, true),
+            fullTitle: `${q.label}: ${q.title}`,
+            metaText: `${q.semester}${q.marks ? ' · ' + q.marks + ' marks' : ''}`,
+            category: q.category,
+            color: tNode.baseColor,
+            originX: tx,
+            originY: ty,
+            x: tx + Math.cos(angle) * dist,
+            y: ty + Math.sin(angle) * dist,
+          });
+        }
+        placed += count;
+        ring++;
+      }
     }
 
+    this.relaxSatellites(satellites);
     return satellites;
+  }
+
+  /** Push satellites (glyph + label below) off each other and off graph nodes. */
+  private relaxSatellites(sats: QuestionSatellite[]): void {
+    if (sats.length === 0) return;
+    const W = 44;
+    const H = 30;
+    for (let iter = 0; iter < 80; iter++) {
+      let moved = false;
+      for (let i = 0; i < sats.length; i++) {
+        for (let j = i + 1; j < sats.length; j++) {
+          const a = sats[i];
+          const b = sats[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const ox = W - Math.abs(dx);
+          const oy = H - Math.abs(dy);
+          if (ox > 0 && oy > 0) {
+            moved = true;
+            if (ox < oy) {
+              const s = (dx >= 0 ? 1 : -1) * ox * 0.5;
+              a.x -= s;
+              b.x += s;
+            } else {
+              const s = (dy >= 0 ? 1 : -1) * oy * 0.5;
+              a.y -= s;
+              b.y += s;
+            }
+          }
+        }
+        const s = sats[i];
+        // Keep clear of the topic names printed under each topic (about 11px text at focus zoom).
+        for (const n of this.nodes) {
+          if (n.nodeType !== 'topic' || n.chapterId !== this.focusedChapterId) continue;
+          const lx = n.x ?? 0;
+          const ly = (n.y ?? 0) + (n.isCrossMethod ? -(n.radius + 10) : n.radius + 10);
+          const ox = n.shortLabel.length * 3.3 + 6 + W / 2 - Math.abs(s.x - lx);
+          const oy = 8 + H / 2 - Math.abs(s.y - ly);
+          if (ox > 0 && oy > 0) {
+            moved = true;
+            if (ox < oy) s.x += (s.x >= lx ? 1 : -1) * ox;
+            else s.y += (s.y >= ly ? 1 : -1) * oy;
+          }
+        }
+        for (const n of this.nodes) {
+          const dx = s.x - (n.x ?? 0);
+          const dy = s.y - (n.y ?? 0);
+          const d = Math.hypot(dx, dy) || 0.01;
+          const min = n.radius + SAT_R + 8;
+          if (d < min) {
+            moved = true;
+            s.x += (dx / d) * (min - d);
+            s.y += (dy / d) * (min - d);
+          }
+        }
+      }
+      if (!moved) break;
+    }
   }
 
   private renderQuestionSatellites(): void {
@@ -765,17 +767,16 @@ export class KnowledgeGraphRenderer {
       .attr('y2', (d) => d.originY)
       .attr('stroke', (d) => d.color)
       .attr('stroke-width', 1)
-      .attr('stroke-dasharray', '2.5 2.5')
       .attr('stroke-opacity', 0)
       .merge(qLinks)
       .transition()
-      .duration(280)
+      .duration(320)
       .ease(d3.easeCubicOut)
       .attr('x1', (d) => d.originX)
       .attr('y1', (d) => d.originY)
       .attr('x2', (d) => d.x)
       .attr('y2', (d) => d.y)
-      .attr('stroke-opacity', 0.45);
+      .attr('stroke-opacity', 0.38);
 
     const qEls = this.gQuestionNodes
       .selectAll<SVGGElement, QuestionSatellite>('g.q-sat')
@@ -792,57 +793,43 @@ export class KnowledgeGraphRenderer {
       .attr('transform', (d) => `translate(${d.originX},${d.originY})`)
       .on('click', (event, d) => {
         event.stopPropagation();
-        this.selectedQuestionId = d.questionId;
         this.setHighlightedQuestion(d.questionId);
         this.callbacks.onSelectQuestion(d.questionId, d.topicId);
       })
-      .on('mouseenter', (event, d) => {
-        this.showTooltip(event, d.fullTitle, d.metaText);
-      })
+      .on('mouseenter', (event, d) => this.showTooltip(event, d.fullTitle, d.metaText))
       .on('mousemove', (event) => this.moveTooltip(event))
       .on('mouseleave', () => this.hideTooltip());
 
-    // Rounded pill/circle shape differentiated by question category
     enter
-      .append('rect')
+      .append('path')
       .attr('class', 'q-sat-shape')
-      .attr('x', -7)
-      .attr('y', -7)
-      .attr('width', 14)
-      .attr('height', 14)
-      .attr('rx', (d) => (d.category === 'inclass' ? 3.5 : 7))
-      .attr('fill', (d) =>
-        d.category === 'final' ? d.color : d3.interpolateRgb('#ffffff', d.color)(0.22)
-      )
-      .attr('stroke', (d) =>
-        d.questionId === this.selectedQuestionId
-          ? '#0f172a'
-          : d.category === 'final'
-            ? '#ffffff'
-            : d.color
-      )
-      .attr('stroke-width', (d) => (d.questionId === this.selectedQuestionId ? 2.8 : 1.6));
+      .attr('d', (d) => sourceGlyph(d.category, SAT_R))
+      .attr('fill', (d) => sourceStyle(d.category, d.color).fill)
+      .attr('stroke-dasharray', (d) => sourceStyle(d.category, d.color).dash);
 
     enter
       .append('text')
       .attr('text-anchor', 'middle')
-      .attr('y', 16)
+      .attr('y', SAT_R + 10)
       .attr('font-size', 8.5)
       .attr('font-weight', 600)
-      .attr('fill', '#334155')
+      .attr('fill', '#3b4a5e')
       .attr('paint-order', 'stroke')
       .attr('stroke', '#ffffff')
       .attr('stroke-width', 2.8)
+      .attr('stroke-linejoin', 'round')
       .attr('pointer-events', 'none')
       .text((d) => d.shortCode);
 
     enter
       .merge(qEls)
       .transition()
-      .duration(300)
+      .duration(340)
       .ease(d3.easeCubicOut)
       .attr('opacity', 1)
       .attr('transform', (d) => `translate(${d.x},${d.y})`);
+
+    this.setHighlightedQuestion(this.selectedQuestionId);
   }
 
   private repositionQuestionSatellites(): void {
@@ -854,267 +841,234 @@ export class KnowledgeGraphRenderer {
       .selectAll<SVGLineElement, QuestionSatellite>('line.q-sat-link')
       .each(function (d) {
         const u = byId.get(d.id);
-        if (u) {
-          d3.select(this)
-            .attr('x1', u.originX)
-            .attr('y1', u.originY)
-            .attr('x2', u.x)
-            .attr('y2', u.y);
-        }
+        if (u) d3.select(this).attr('x1', u.originX).attr('y1', u.originY).attr('x2', u.x).attr('y2', u.y);
       });
 
     this.gQuestionNodes
       .selectAll<SVGGElement, QuestionSatellite>('g.q-sat')
       .each(function (d) {
         const u = byId.get(d.id);
-        if (u) {
-          d3.select(this).attr('transform', `translate(${u.x},${u.y})`);
-        }
+        if (u) d3.select(this).attr('transform', `translate(${u.x},${u.y})`);
       });
   }
 
-  private isSemanticDetailZoomed(): boolean {
-    return this.currentScale >= this.overviewScale * 1.4;
+  /* -------- Highlight & labels -------- */
+
+  private bridged(): Set<string> | null {
+    const focus = this.focusedChapterId;
+    if (!focus) return null;
+    const ids = new Set<string>([focus]);
+    for (const n of this.nodes) if (n.chapterId === focus) ids.add(n.id);
+    for (const l of this.links) {
+      const s = linkEnd(l.source);
+      const t = linkEnd(l.target);
+      if (!ids.has(s) && !ids.has(t)) continue;
+      const sNode = l.source as SimNode;
+      const tNode = l.target as SimNode;
+      if (sNode.isCrossMethod || tNode.isCrossMethod || (this.selectedId && (s === this.selectedId || t === this.selectedId))) {
+        ids.add(s);
+        ids.add(t);
+      }
+    }
+    return ids;
+  }
+
+  private hoverSet(): Set<string> | null {
+    if (!this.hoveredId || this.focusedChapterId) return null;
+    const ids = new Set<string>([this.hoveredId]);
+    for (const l of this.links) {
+      const s = linkEnd(l.source);
+      const t = linkEnd(l.target);
+      if (s === this.hoveredId) ids.add(t);
+      if (t === this.hoveredId) ids.add(s);
+    }
+    for (const n of this.nodes) if (n.chapterId === this.hoveredId) ids.add(n.id);
+    return ids;
+  }
+
+  private isLit(d: SimNode, bridged: Set<string> | null, hover: Set<string> | null): boolean {
+    if (hover) return hover.has(d.id);
+    if (bridged) return bridged.has(d.id);
+    return true;
   }
 
   private updateVisualHierarchy(): void {
-    const zoomedIn = this.isSemanticDetailZoomed();
-    const focusChapter = this.focusedChapterId;
-    const activeFocusId = this.hoveredId || this.selectedId;
-
-    const bridgedIds = new Set<string>();
-    if (focusChapter) {
-      bridgedIds.add(focusChapter);
-      for (const n of this.nodes) {
-        if (n.chapterId === focusChapter) bridgedIds.add(n.id);
-      }
-      for (const l of this.links) {
-        const s = typeof l.source === 'string' ? l.source : l.source.id;
-        const t = typeof l.target === 'string' ? l.target : l.target.id;
-        if (bridgedIds.has(s) || bridgedIds.has(t)) {
-          const sNode = l.source as SimNode;
-          const tNode = l.target as SimNode;
-          if (
-            sNode.isCrossMethod ||
-            tNode.isCrossMethod ||
-            (activeFocusId && (s === activeFocusId || t === activeFocusId))
-          ) {
-            bridgedIds.add(s);
-            bridgedIds.add(t);
-          }
-        }
-      }
-    }
-
-    const hoverConnected = new Set<string>();
-    if (this.hoveredId) {
-      hoverConnected.add(this.hoveredId);
-      for (const l of this.links) {
-        const s = typeof l.source === 'string' ? l.source : l.source.id;
-        const t = typeof l.target === 'string' ? l.target : l.target.id;
-        if (s === this.hoveredId) hoverConnected.add(t);
-        if (t === this.hoveredId) hoverConnected.add(s);
-      }
-    }
-
-    const calcNodeOpacity = (d: SimNode): number => {
-      if (this.hoveredId && !focusChapter) {
-        return hoverConnected.has(d.id) || d.chapterId === this.hoveredId ? 1 : 0.25;
-      }
-      if (focusChapter) {
-        return d.chapterId === focusChapter || bridgedIds.has(d.id) ? 1 : 0.15;
-      }
-      return 1;
-    };
+    const bridged = this.bridged();
+    const hover = this.hoverSet();
+    const k = this.camera.current().k;
 
     this.gChapterNodes
       .selectAll<SVGGElement, SimNode>('g.chapter-node')
-      .attr('opacity', calcNodeOpacity)
+      .style('opacity', (d) => (this.isLit(d, bridged, hover) ? 1 : 0.16))
       .select<SVGCircleElement>('.node-core')
-      .attr('stroke', (d) => (d.id === this.selectedId ? '#0f172a' : '#ffffff'))
-      .attr('stroke-width', (d) => (d.id === this.selectedId ? 3.4 : 2.4));
+      .attr('stroke', (d) => (d.id === this.selectedId ? INK : '#ffffff'))
+      .attr('stroke-width', (d) => (d.id === this.selectedId ? 3.2 : d.id === this.hoveredId ? 3.2 : 2.4));
 
     this.gTopicNodes
       .selectAll<SVGGElement, SimNode>('g.topic-node')
-      .attr('opacity', calcNodeOpacity)
+      .style('opacity', (d) => (this.isLit(d, bridged, hover) ? 1 : 0.16))
       .select<SVGCircleElement>('.node-core')
-      .attr('stroke', (d) =>
-        d.id === this.selectedId ? '#0f172a' : d.isCrossMethod ? '#8a79a6' : '#ffffff'
-      )
+      .attr('stroke', (d) => (d.id === this.selectedId ? INK : d.isCrossMethod ? '#8a79a6' : '#ffffff'))
       .attr('stroke-width', (d) =>
-        d.id === this.selectedId ? 3.4 : d.isCrossMethod ? 2.6 : 1.6
+        d.id === this.selectedId ? 3 : d.id === this.hoveredId ? 2.6 : d.isCrossMethod ? 2.4 : 1.5
       );
 
     this.gTopicNodes
       .selectAll<SVGGElement, SimNode>('g.topic-node')
       .select<SVGTextElement>('.node-badge')
-      .attr('opacity', (d) => ((focusChapter && d.chapterId === focusChapter) || zoomedIn ? 1 : 0));
+      .style('opacity', (d) => ((bridged && d.chapterId === this.focusedChapterId) || k >= 1.1 ? 1 : 0));
 
-    // Chapter Titles ALWAYS on top, fading only distant unfocused chapters
-    this.gChapterLabels
-      .selectAll<SVGTextElement, SimNode>('text.chapter-title-label')
-      .attr('opacity', calcNodeOpacity);
-
-    // Topic labels only reveal when chapter is focused, zoomed in, hovered, or cross-chapter bridge!
-    this.gSubLabels
-      .selectAll<SVGTextElement, SimNode>('text.topic-label')
-      .attr('opacity', (d) => {
-        if (d.isCrossMethod) return focusChapter && !bridgedIds.has(d.id) ? 0.15 : 1;
-        if (d.id === this.hoveredId || d.id === this.selectedId) return 1;
-        if (focusChapter) {
-          return d.chapterId === focusChapter || bridgedIds.has(d.id) ? 1 : 0;
-        }
-        return zoomedIn ? 1 : 0;
-      });
+    this.regionSel?.style('opacity', (d) => (this.isLit(d, bridged, hover) ? 1 : 0.3));
 
     this.gLinks
       .selectAll<SVGLineElement, SimLink>('line')
-      .attr('stroke-opacity', (l) => {
-        const s = typeof l.source === 'string' ? l.source : l.source.id;
-        const t = typeof l.target === 'string' ? l.target : l.target.id;
-        if (this.hoveredId && (s === this.hoveredId || t === this.hoveredId)) return 0.92;
-        if (this.selectedId && (s === this.selectedId || t === this.selectedId)) return 0.88;
-        if (focusChapter) {
-          return bridgedIds.has(s) && bridgedIds.has(t) ? 0.68 : 0.05;
-        }
-        if (l.kind === 'hierarchy') return 0.62;
-        if (l.kind === 'bridge-chapter' || l.kind === 'cross-method') return 0.42;
-        return zoomedIn ? 0.32 : 0.14;
+      .style('stroke-opacity', (l) => {
+        const s = linkEnd(l.source);
+        const t = linkEnd(l.target);
+        if (this.hoveredId && (s === this.hoveredId || t === this.hoveredId)) return 0.9;
+        if (this.selectedId && (s === this.selectedId || t === this.selectedId)) return 0.85;
+        if (hover) return hover.has(s) && hover.has(t) ? 0.6 : 0.05;
+        if (bridged) return bridged.has(s) && bridged.has(t) ? 0.6 : 0.05;
+        if (l.kind === 'hierarchy') return 0.6;
+        if (l.kind === 'bridge-chapter' || l.kind === 'cross-method') return 0.4;
+        return 0.22;
       })
       .attr('stroke-width', (l) => {
-        const s = typeof l.source === 'string' ? l.source : l.source.id;
-        const t = typeof l.target === 'string' ? l.target : l.target.id;
-        if (
+        const s = linkEnd(l.source);
+        const t = linkEnd(l.target);
+        const hot =
           (this.hoveredId && (s === this.hoveredId || t === this.hoveredId)) ||
-          (this.selectedId && (s === this.selectedId || t === this.selectedId))
-        ) {
-          return 2.2;
-        }
-        return l.kind === 'hierarchy' ? 1.35 : 1.2;
+          (this.selectedId && (s === this.selectedId || t === this.selectedId));
+        return hot ? 2 : l.kind === 'hierarchy' ? 1.3 : 1.15;
       });
+
+    this.scheduleLabels();
   }
 
-  public focusChapterCluster(chapterId: string, animate = true): void {
-    this.focusedChapterId = chapterId;
-    const clusterNodes = this.nodes.filter((n) => n.chapterId === chapterId);
-    if (clusterNodes.length === 0) return;
+  private labelSpec(n: SimNode, k: number, bridged: Set<string> | null = null, hover: Set<string> | null = null): LabelSpec {
+    const lit = this.isLit(n, bridged, hover);
+    const chapter = n.nodeType === 'chapter';
+    let priority = 0;
+    let alpha = 1;
+    if (n.id === this.selectedId) priority = 1000;
+    else if (n.id === this.hoveredId) priority = 900;
+    else if (chapter) {
+      priority = lit ? 500 : 80;
+      alpha = lit ? 1 : 0.4;
+    } else if (!lit) priority = 0;
+    else if (bridged || hover) priority = 300 + n.heatScore * 20;
+    else if (k >= (n.isCrossMethod ? 0.5 : 0.62)) priority = 100 + n.heatScore * 40;
 
-    const xs = [
-      ...clusterNodes.map((n) => n.x ?? 0),
-      ...this.activeSatellites.map((s) => s.x),
-    ];
-    const ys = [
-      ...clusterNodes.map((n) => n.y ?? 0),
-      ...this.activeSatellites.map((s) => s.y),
-    ];
-    const minX = Math.min(...xs) - 105;
-    const maxX = Math.max(...xs) + 105;
-    const minY = Math.min(...ys) - 105;
-    const maxY = Math.max(...ys) + 105;
-
-    const bw = Math.max(220, maxX - minX);
-    const bh = Math.max(220, maxY - minY);
-    const scale = Math.min(2.0, Math.max(1.26, 0.84 * Math.min(this.width / bw, this.height / bh)));
-    const tx = this.width / 2 - ((minX + maxX) / 2) * scale;
-    const ty = this.height / 2 - ((minY + maxY) / 2) * scale;
-
-    this.applyTransform(d3.zoomIdentity.translate(tx, ty).scale(scale), animate ? 480 : 0);
-    this.updateVisualHierarchy();
+    return {
+      key: n.id,
+      x: n.x ?? 0,
+      y: n.y ?? 0,
+      r: n.radius,
+      text: n.shortLabel,
+      px: chapter ? 14 * Math.max(0.8, Math.min(1, k / 0.8)) : 11.5,
+      weight: chapter ? 700 : n.isCrossMethod ? 600 : 550,
+      side: chapter || n.isCrossMethod ? 'above' : 'below',
+      priority,
+      alpha,
+    };
   }
 
-  private focusTopicWithQuestions(topicNode: SimNode, animate = true): void {
-    const chNode = this.nodes.find((n) => n.id === topicNode.chapterId);
-    const ptsX = [topicNode.x ?? 0, ...this.activeSatellites.map((s) => s.x)];
-    const ptsY = [topicNode.y ?? 0, ...this.activeSatellites.map((s) => s.y)];
-    if (chNode) {
-      ptsX.push(chNode.x ?? 0);
-      ptsY.push((chNode.y ?? 0) - chNode.radius - 24);
+  private layoutLabels(): void {
+    if (!this.labelSel) return;
+    const t = this.camera.current();
+    const bridged = this.bridged();
+    const hover = this.hoverSet();
+    this.labelSel.data(this.nodes.map((n) => this.labelSpec(n, t.k, bridged, hover)));
+    placeLabels(this.labelSel, t, this.camera.viewport());
+  }
+
+  /* -------- Selection & camera -------- */
+
+  private focusBox() {
+    const pts: Pt[] = [];
+    const sel = this.selectedId ? this.nodes.find((n) => n.id === this.selectedId) : null;
+    if (sel && sel.nodeType === 'topic') {
+      pts.push({ x: sel.x ?? 0, y: sel.y ?? 0, r: sel.radius + 24 });
+      const ch = this.nodes.find((n) => n.id === sel.chapterId);
+      if (ch) pts.push({ x: ch.x ?? 0, y: (ch.y ?? 0) - ch.radius - 26, r: 10 });
+    } else {
+      for (const n of this.nodes) {
+        if (n.chapterId === this.focusedChapterId && !n.isCrossMethod) {
+          pts.push({ x: n.x ?? 0, y: n.y ?? 0, r: n.radius + (n.nodeType === 'chapter' ? 30 : 22) });
+        }
+      }
     }
+    for (const s of this.activeSatellites) pts.push({ x: s.x, y: s.y, r: 24 });
+    return boxOf(pts, 20);
+  }
 
-    const minX = Math.min(...ptsX) - 100;
-    const maxX = Math.max(...ptsX) + 100;
-    const minY = Math.min(...ptsY) - 85;
-    const maxY = Math.max(...ptsY) + 95;
-    const bw = Math.max(220, maxX - minX);
-    const bh = Math.max(220, maxY - minY);
-    const scale = Math.min(2.15, Math.max(1.32, 0.84 * Math.min(this.width / bw, this.height / bh)));
-    const tx = this.width / 2 - ((minX + maxX) / 2) * scale;
-    const ty = this.height / 2 - ((minY + maxY) / 2) * scale;
-
-    this.applyTransform(d3.zoomIdentity.translate(tx, ty).scale(scale), animate ? 460 : 0);
+  private selectNode(node: SimNode, mode: NonNullable<SelectOptions['camera']>): void {
+    if (!this.selectedId && (mode === 'frame' || mode === 'restore')) this.camera.remember();
+    this.selectedId = node.id;
+    this.selectedQuestionId = null;
+    this.focusedChapterId = node.chapterId;
+    this.renderQuestionSatellites();
+    if (mode === 'frame' || mode === 'instant') {
+      this.camera.frame(this.focusBox(), MAX_FRAME_SCALE, { instant: mode === 'instant' });
+    }
     this.updateVisualHierarchy();
   }
 
-  public setSelected(nodeId: string | null, panToNode = false): void {
-    this.selectedId = nodeId;
-    this.selectedQuestionId = null;
-    if (!nodeId) {
-      this.focusedChapterId = null;
+  /**
+   * Sync the graph to the explorer's selection. A question focuses its parent topic or chapter
+   * (`parentId`, else its first topic on this graph) and marks the question among the satellites.
+   */
+  public select(entity: GraphEntity | null, opts: SelectOptions = {}, parentId?: string | null): void {
+    const mode = opts.camera ?? 'frame';
+    if (!entity || entity.type === 'year') {
+      this.selectedId = null;
+      this.selectedQuestionId = null;
+      this.focusedChapterId = this.filterChapterId;
       this.renderQuestionSatellites();
-      if (panToNode) this.fitToView(true);
+      if (mode === 'restore') {
+        if (!this.camera.restore()) this.fitToView(true);
+      } else {
+        this.camera.forget();
+      }
       this.updateVisualHierarchy();
       return;
     }
 
-    const target = this.nodes.find((n) => n.id === nodeId);
-    if (target) {
-      this.focusedChapterId = target.chapterId;
-      this.renderQuestionSatellites();
-      if (panToNode) {
-        if (target.nodeType === 'chapter') {
-          this.focusChapterCluster(target.id, true);
-        } else {
-          this.focusTopicWithQuestions(target, true);
-        }
+    if (entity.type === 'question') {
+      const candidates = [parentId, ...(this.questionTopics(entity.id) ?? [])];
+      const host = candidates
+        .map((id) => (id ? this.nodes.find((n) => n.id === id) : undefined))
+        .find(Boolean);
+      if (host) {
+        if (this.selectedId !== host.id) this.selectNode(host, mode);
+        else if (mode === 'instant') this.camera.frame(this.focusBox(), MAX_FRAME_SCALE, { instant: true });
       }
+      this.setHighlightedQuestion(entity.id);
+      return;
     }
-    this.updateVisualHierarchy();
+
+    const node = this.nodes.find((n) => n.id === entity.id);
+    if (node) this.selectNode(node, mode);
   }
 
-  public resetZoomOnly(animate = true): void {
-    this.focusedChapterId = null;
-    this.selectedId = null;
-    this.selectedQuestionId = null;
-    this.renderQuestionSatellites();
-    this.fitToView(animate);
-    this.updateVisualHierarchy();
+  private questionTopics(questionId: string): string[] | null {
+    for (const [tid, qs] of this.questionsByTopic) {
+      if (qs.some((q) => q.id === questionId)) {
+        const q = qs.find((x) => x.id === questionId)!;
+        return [q.primaryTopicId, ...q.topicIds.filter((t) => t !== q.primaryTopicId), tid];
+      }
+    }
+    return null;
   }
 
   public fitToView(animate = true): void {
-    if (this.nodes.length === 0) return;
-    const xs = this.nodes.map((n) => n.x ?? 0);
-    const ys = this.nodes.map((n) => n.y ?? 0);
-    const minX = Math.min(...xs) - 100;
-    const maxX = Math.max(...xs) + 100;
-    const minY = Math.min(...ys) - 95;
-    const maxY = Math.max(...ys) + 90;
-    const bw = Math.max(180, maxX - minX);
-    const bh = Math.max(180, maxY - minY);
-    const scale = Math.min(1.18, Math.max(graphScaleFloor(0.38, this.width), 0.92 * Math.min(this.width / bw, this.height / bh)));
-    this.overviewScale = scale;
-
-    const tx = this.width / 2 - ((minX + maxX) / 2) * scale;
-    const ty = this.height / 2 - ((minY + maxY) / 2) * scale;
-    this.applyTransform(d3.zoomIdentity.translate(tx, ty).scale(scale), animate ? 420 : 0);
-  }
-
-  private applyTransform(transform: d3.ZoomTransform, durationMs: number): void {
-    if (durationMs > 0) {
-      this.isProgrammaticZoom = true;
-      this.svg
-        .transition()
-        .duration(durationMs)
-        .ease(d3.easeCubicOut)
-        .call(this.zoomBehavior.transform, transform)
-        .on('end interrupt', () => {
-          this.isProgrammaticZoom = false;
-          this.updateVisualHierarchy();
-        });
-    } else {
-      this.isProgrammaticZoom = true;
-      this.svg.call(this.zoomBehavior.transform, transform);
-      this.isProgrammaticZoom = false;
-    }
+    const box = boxOf(
+      this.nodes.map((n) => ({ x: n.x ?? 0, y: n.y ?? 0, r: n.radius + 26 })),
+      40
+    );
+    if (!box) return;
+    this.camera.forget();
+    this.camera.moveTo(this.camera.fit(box, 1.2), !animate);
   }
 
   private showTooltip(event: MouseEvent, title: string, sub: string): void {
