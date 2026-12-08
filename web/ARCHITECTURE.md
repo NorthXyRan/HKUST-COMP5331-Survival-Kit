@@ -9,6 +9,7 @@ web/
 ├── public/
 │   └── slide-steps/           # Vector animation-step PDFs (<stem>.steps.pdf)
 ├── scripts/
+│   ├── optimize_pdfs.py       # Lossless, verified PDF shrink (dedupe + recompress + linearize)
 │   ├── syncSolutions.mjs      # Auto-links newly added solution PDFs & locates Q1..Qn pages
 │   └── validateData.mjs       # Integrity check (`npm run validate`)
 └── src/
@@ -49,3 +50,4 @@ web/
 - `npm run dev`: Start local Vite server (`http://localhost:5173`)
 - `npm run validate`: Validate all IDs, slide ranges, and repository PDF paths in `courseData.json`
 - `npm run build`: Type-check, bundle static site, and mount tracked repo materials into `dist/`
+- `python web/scripts/optimize_pdfs.py <pdfs...>`: Losslessly shrink newly added PDFs (needs `pikepdf`; see the script header). Every page and animation step is kept, and a file is replaced only if it renders pixel-identical
