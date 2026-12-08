@@ -4,9 +4,11 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/syncSolutions.mjs",
     "dev": "vite",
+    "sync-solutions": "node scripts/syncSolutions.mjs",
     "validate": "node scripts/validateData.mjs",
-    "build": "node scripts/validateData.mjs && tsc && vite build",
+    "build": "node scripts/syncSolutions.mjs && node scripts/validateData.mjs && tsc && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

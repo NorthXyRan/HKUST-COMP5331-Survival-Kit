@@ -9,7 +9,10 @@ const mountedFolders = ['Slides', 'Exams', 'Hw', 'Inclass'];
 function getAllowedRepoAssets(): Set<string> {
   const allowed = new Set<string>();
   try {
-    const tracked = execSync('git ls-files', { cwd: repoRoot, encoding: 'utf8' })
+    const tracked = execSync(
+      'git ls-files --cached --others --exclude-standard',
+      { cwd: repoRoot, encoding: 'utf8' }
+    )
       .split('\n')
       .map((s) => s.trim())
       .filter(Boolean);

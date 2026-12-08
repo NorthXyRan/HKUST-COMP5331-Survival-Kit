@@ -19,7 +19,7 @@
 # Homework: original question papers and reference solutions, grouped by semester.
 /Hw/**
 !/Hw/*/
-!/Hw/*/hw[0-9]*.pdf
+!/Hw/*/[hH][wW][0-9]*.pdf
 !/Hw/*/README.md
 
 # Original lecture slides. The named PPTX is an existing local conversion of the PPT.

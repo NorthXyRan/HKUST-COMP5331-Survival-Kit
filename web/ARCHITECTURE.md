@@ -9,6 +9,7 @@ web/
 ├── public/
 │   └── slide-steps/           # Vector animation-step PDFs (<stem>.steps.pdf)
 ├── scripts/
+│   ├── syncSolutions.mjs      # Auto-links newly added solution PDFs & locates Q1..Qn pages
 │   └── validateData.mjs       # Integrity check (`npm run validate`)
 └── src/
     ├── main.ts                # App bootstrap & global keyboard shortcuts
