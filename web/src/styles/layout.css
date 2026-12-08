@@ -487,6 +487,20 @@ body.is-resizing-pane * {
   border-bottom: 1px solid var(--border);
 }
 
+.pdf-page-pill {
+  height: var(--ctrl-h);
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
 .pdf-stage-wrap {
   position: relative;
   flex: 1;
@@ -502,35 +516,53 @@ body.is-resizing-pane * {
   flex: 1;
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow: auto;
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: none;
+  overscroll-behavior: contain;
 }
 
 .pdf-viewport.is-dragging {
   cursor: grabbing;
 }
 
-.pdf-sheet {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform-origin: 0 0;
-  will-change: transform;
+.pdf-stack {
+  width: max-content;
+  min-width: 100%;
+  padding: 14px 14px 56px;
+  box-sizing: border-box;
+}
+
+.pdf-page-card {
+  position: relative;
+  margin: 0 auto 14px auto;
   background: #ffffff;
   border-radius: 3px;
   box-shadow:
-    0 8px 28px rgba(15, 23, 42, 0.15),
-    0 1px 3px rgba(15, 23, 42, 0.08);
+    0 6px 22px rgba(15, 23, 42, 0.13),
+    0 1px 3px rgba(15, 23, 42, 0.07);
+  overflow: hidden;
 }
 
-.pdf-sheet.is-animating {
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+.pdf-page-card:last-child {
+  margin-bottom: 0;
+}
+
+.pdf-card-placeholder {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 .pdf-page-img {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -542,8 +574,8 @@ body.is-resizing-pane * {
   transition: opacity 150ms var(--ease-out);
 }
 
-.pdf-page-img.is-updating {
-  opacity: 0.72;
+.pdf-page-img[hidden] {
+  display: none;
 }
 
 .pdf-status {

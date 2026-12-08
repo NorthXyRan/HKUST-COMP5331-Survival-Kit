@@ -3,9 +3,20 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
+export interface PdfPageSize {
+  width: number;
+  height: number;
+}
+
+export interface PdfDocGeometry {
+  pageCount: number;
+  pages: PdfPageSize[];
+}
+
 const docCache = new Map<string, Promise<pdfjsLib.PDFDocumentProxy>>();
+const geomCache = new Map<string, Promise<PdfDocGeometry>>();
 const bitmapCache = new Map<string, string>();
-const MAX_BITMAP_CACHE = 40;
+const MAX_BITMAP_CACHE = 48;
 const MAX_CANVAS_WIDTH = 3840;
 const MAX_CANVAS_AREA = 14_000_000;
 
@@ -29,6 +40,30 @@ export function loadPdfDocument(relPath: string): Promise<pdfjsLib.PDFDocumentPr
   });
 
   docCache.set(url, promise);
+  return promise;
+}
+
+export function getPdfDocumentGeometry(relPath: string): Promise<PdfDocGeometry> {
+  const existing = geomCache.get(relPath);
+  if (existing) return existing;
+
+  const promise = loadPdfDocument(relPath).then(async (doc) => {
+    const pageNums = Array.from({ length: doc.numPages }, (_, idx) => idx + 1);
+    const pages = await Promise.all(
+      pageNums.map(async (num) => {
+        const p = await doc.getPage(num);
+        const vp = p.getViewport({ scale: 1 });
+        return { width: vp.width, height: vp.height };
+      })
+    );
+    return { pageCount: doc.numPages, pages };
+  });
+
+  promise.catch(() => {
+    geomCache.delete(relPath);
+  });
+
+  geomCache.set(relPath, promise);
   return promise;
 }
 
