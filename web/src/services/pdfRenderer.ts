@@ -40,9 +40,11 @@ export interface PdfDocGeometry {
 const docCache = new Map<string, Promise<PDFDocumentProxy>>();
 const geomCache = new Map<string, Promise<PdfDocGeometry>>();
 const bitmapCache = new Map<string, string>();
-const MAX_BITMAP_CACHE = 48;
+// Bounded so long reading sessions at high zoom don't exhaust image/GPU memory
+// (Chrome then stops painting parts of the window until a reload).
+const MAX_BITMAP_CACHE = 24;
 const MAX_CANVAS_WIDTH = 3840;
-const MAX_CANVAS_AREA = 14_000_000;
+const MAX_CANVAS_AREA = 9_000_000;
 
 export function resolveAssetUrl(relPath: string): string {
   const clean = relPath.replace(/^\/+/, '');
@@ -191,6 +193,9 @@ export async function renderPdfPageToDataUrl(
   }).promise;
 
   const dataUrl = canvas.toDataURL('image/webp', 0.9);
+  // Free the canvas backing store now instead of whenever GC gets to it.
+  canvas.width = 0;
+  canvas.height = 0;
   setCachedBitmap(cacheKey, dataUrl);
 
   return {

@@ -397,6 +397,8 @@ export function mountPdfReaderPane(
       .then((res) => {
         if (sessionToken !== activeSessionToken) return;
         rec.inflightWidth = 0;
+        // The page scrolled far away while rendering: leave it unloaded.
+        if (!nearPages.has(rec.pageNum)) return;
         if (desired >= rec.renderedWidth - 40) {
           rec.renderedWidth = desired;
           rec.imgEl.src = res.dataUrl;
@@ -420,6 +422,7 @@ export function mountPdfReaderPane(
         (a, b) => Math.abs(a - currentVisiblePage) - Math.abs(b - currentVisiblePage)
       );
       if (ordered.length === 0 && pageRecords[currentVisiblePage - 1]) {
+        nearPages.add(currentVisiblePage);
         ordered.push(currentVisiblePage);
       }
       for (const pNum of ordered) {
@@ -800,6 +803,7 @@ export function mountPdfReaderPane(
         imgEl.className = 'pdf-page-img';
         imgEl.alt = `${q.label} page ${pageNum}`;
         imgEl.draggable = false;
+        imgEl.decoding = 'async';
         imgEl.hidden = true;
 
         const textLayerEl = document.createElement('div');
@@ -859,6 +863,13 @@ export function mountPdfReaderPane(
                 if (rec) renderSingleCardIfNeeded(rec);
               } else {
                 nearPages.delete(pNum);
+                // Drop the decoded bitmap of pages far off screen; the render cache brings it back quickly.
+                const rec = pageRecords[pNum - 1];
+                if (rec && rec.renderedWidth > 0) {
+                  rec.imgEl.removeAttribute('src');
+                  rec.imgEl.hidden = true;
+                  rec.renderedWidth = 0;
+                }
               }
             }
           },
