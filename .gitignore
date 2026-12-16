@@ -1,7 +1,8 @@
-# Keep this repository in the existing study folder; track only the categories below.
+# Track only the categories below; anything else in the folder stays local.
 /*
 !/.gitignore
 !/README.md
+!/COMP5331_CheatSheet.pdf
 !/.github/
 !/web/
 !/Hw/

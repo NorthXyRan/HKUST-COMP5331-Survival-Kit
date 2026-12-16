@@ -16,6 +16,7 @@ Instructor: [Prof. Raymond Chi-Wing Wong](http://www.cse.ust.hk/~raywong)
 | [Inclass](Inclass/) | 2026 Fall in-class exercises (1–13) and worked solutions (print-ready PDFs) |
 | [Hw](Hw/) | Past homework and solutions (2018–2026 Fall) |
 | [Exams](Exams/) | Cleanly re-typeset & reconstructed final exams and solutions (2017–2026 Fall; untouched originals in [Exams/Original](Exams/Original/), index in [Exams/README.md](Exams/README.md)) |
+| [COMP5331_CheatSheet.pdf](COMP5331_CheatSheet.pdf) | Exam cheat sheet: formulas and worked steps for every chapter |
 
 ## Contributing
 
