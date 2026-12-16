@@ -25,6 +25,8 @@ class CourseRepository {
   public readonly questionById: Map<string, QuestionItem>;
   public readonly questionsByTopic: Map<string, QuestionItem[]>;
   public readonly years: number[];
+  /** Years with a COMP5331 final in the data, oldest first. */
+  public readonly finalYears: number[];
 
   constructor(data: CourseDatabase) {
     this.db = data;
@@ -45,6 +47,9 @@ class CourseRepository {
     }
 
     this.years = Array.from(new Set(data.questions.map((q) => q.year))).sort((a, b) => b - a);
+    this.finalYears = Array.from(
+      new Set(data.sets.filter((s) => s.category === 'final').map((s) => s.year))
+    ).sort((a, b) => a - b);
   }
 
   public getSlideTotalSteps(deck: SlideDeck, page: number): number {
@@ -90,7 +95,7 @@ class CourseRepository {
         hits.push({
           kind: 'topic',
           title: t.title,
-          meta: `Topic · ${ch ? ch.code + ' ' + ch.shortTitle : ''} · ${t.stats.finalYears.length}/9 finals`,
+          meta: `Topic · ${ch ? ch.code + ' ' + ch.shortTitle : ''} · ${t.stats.finalYears.length}/${this.finalYears.length} finals`,
           targetId: t.id,
         });
       }
@@ -150,3 +155,7 @@ export function escapeHtml(text: string): string {
 }
 
 export const repo = new CourseRepository(rawCourseData as unknown as CourseDatabase);
+
+/** Number of finals and their year span, e.g. 10 and "2017-2026". */
+export const FINAL_COUNT = repo.finalYears.length;
+export const FINAL_SPAN = `${repo.finalYears[0]}-${repo.finalYears[repo.finalYears.length - 1]}`;

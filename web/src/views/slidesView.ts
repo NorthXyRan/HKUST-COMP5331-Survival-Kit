@@ -1,5 +1,5 @@
 import type { SlideDeck } from '../types/course';
-import { escapeHtml, formatCategoryLabel, repo } from '../data/repository';
+import { escapeHtml, FINAL_COUNT, formatCategoryLabel, repo } from '../data/repository';
 import { state } from '../state/store';
 import {
   navigateToExplorer,
@@ -360,7 +360,7 @@ function buildSlideContextHtml(deck: SlideDeck, page: number): string {
             (exactTopics.length > 0 ? exactTopics : deckTopics)
               .map(
                 (t) =>
-                  `<button class="nav-pill" type="button" data-slide-topic="${t.id}">${icons.graph}<span>${escapeHtml(t.title)} (${t.stats.finalYears.length}/9 yrs)</span></button>`
+                  `<button class="nav-pill" type="button" data-slide-topic="${t.id}">${icons.graph}<span>${escapeHtml(t.title)} (${t.stats.finalYears.length}/${FINAL_COUNT} yrs)</span></button>`
               )
               .join('') || `<p class="meta-line">Overview slide</p>`
           }

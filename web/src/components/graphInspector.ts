@@ -1,5 +1,5 @@
 import type { QuestionItem, SlideDeck } from '../types/course';
-import { escapeHtml, repo } from '../data/repository';
+import { escapeHtml, FINAL_COUNT, FINAL_SPAN, repo } from '../data/repository';
 import { state } from '../state/store';
 import { navigateToArchive, navigateToExplorer, navigateToSlide } from '../state/router';
 import { parseYearEntity, type GraphEntity } from '../graphs/graphKit';
@@ -154,7 +154,7 @@ export function mountGraphInspector(
     const yearsText =
       t.stats.finalYears.length > 0
         ? `Years tested: ${t.stats.finalYears.join(', ')}`
-        : 'No 2017-2025 COMP5331 final appearances';
+        : `No ${FINAL_SPAN} COMP5331 final appearances`;
 
     inspector.innerHTML = `
       <div class="inspector-body fade-enter">
@@ -182,7 +182,7 @@ export function mountGraphInspector(
           </div>
           <h2 class="section-heading">${escapeHtml(t.title)}</h2>
           <p class="meta-line tabular">
-            Tested in ${t.stats.finalYears.length}/9 finals (${t.stats.finalCount} Qs · ${t.stats.finalMarks} marks) · ${t.stats.totalQuestions} linked questions
+            Tested in ${t.stats.finalYears.length}/${FINAL_COUNT} finals (${t.stats.finalCount} Qs · ${t.stats.finalMarks} marks) · ${t.stats.totalQuestions} linked questions
           </p>
           <p class="meta-line tabular">${escapeHtml(yearsText)}</p>
           <p class="body-copy">${escapeHtml(t.summary)}</p>
@@ -337,7 +337,7 @@ export function mountGraphInspector(
                       <span class="clean-row-title">${escapeHtml(t.title)}</span>
                       <span class="clean-row-sub">${escapeHtml(t.summary)}</span>
                     </div>
-                    <span class="clean-row-right tabular">${t.stats.finalYears.length}/9 yrs · ${t.stats.totalQuestions} Qs</span>
+                    <span class="clean-row-right tabular">${t.stats.finalYears.length}/${FINAL_COUNT} yrs · ${t.stats.totalQuestions} Qs</span>
                   </button>
                 </li>
               `
@@ -367,7 +367,7 @@ export function mountGraphInspector(
       <div class="inspector-section">
         <h2 class="section-heading">Course & past-exam distribution</h2>
         <p class="meta-line tabular">
-          9 COMP5331 Finals (2017-2025) · 18 slide decks · 217 indexed questions
+          ${FINAL_COUNT} COMP5331 Finals (${FINAL_SPAN}) · ${repo.db.decks.length} slide decks · ${repo.db.questions.length} indexed questions
         </p>
         <p class="body-copy">
           ${
@@ -393,7 +393,7 @@ export function mountGraphInspector(
                       <span class="clean-row-title">${escapeHtml(t.title)}</span>
                       <div class="freq-bar-track"><div class="freq-bar-fill" style="width:${pct}%"></div></div>
                     </div>
-                    <span class="clean-row-right tabular">${t.stats.finalYears.length}/9 yrs · ${t.stats.finalMarks}m</span>
+                    <span class="clean-row-right tabular">${t.stats.finalYears.length}/${FINAL_COUNT} yrs · ${t.stats.finalMarks}m</span>
                   </button>
                 </li>
               `;

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T10:49:42.797718+00:00",
+  "generatedAt": "2026-12-16T10:18:21.401977+00:00",
   "chapters": [
     {
       "id": "C01",
@@ -35,9 +35,9 @@
       "summary": "Support, confidence, Apriori candidate generation and pruning, FP-Tree construction, conditional FP-trees, closed/maximal itemsets, and sequential patterns.",
       "stats": {
         "topicCount": 7,
-        "finalQuestionCount": 21,
-        "finalTotalMarks": 290,
-        "totalQuestionCount": 49
+        "finalQuestionCount": 22,
+        "finalTotalMarks": 315,
+        "totalQuestionCount": 50
       }
     },
     {
@@ -55,9 +55,9 @@
       "summary": "Partitioning (K-Means, sequential variants), hierarchical agglomerative linkages and divisive splitting, EM, density-based DBSCAN, and scalable BIRCH CF-summaries.",
       "stats": {
         "topicCount": 7,
-        "finalQuestionCount": 13,
-        "finalTotalMarks": 155,
-        "totalQuestionCount": 42
+        "finalQuestionCount": 14,
+        "finalTotalMarks": 180,
+        "totalQuestionCount": 43
       }
     },
     {
@@ -113,9 +113,9 @@
       "summary": "Decision trees (ID3, C4.5, CART), Naive Bayes, Bayesian Belief Networks (BBN), k-Nearest Neighbors, and linear/non-linear Support Vector Machines.",
       "stats": {
         "topicCount": 6,
-        "finalQuestionCount": 21,
-        "finalTotalMarks": 240,
-        "totalQuestionCount": 42
+        "finalQuestionCount": 23,
+        "finalTotalMarks": 261,
+        "totalQuestionCount": 44
       }
     },
     {
@@ -133,9 +133,9 @@
       "summary": "Activation functions, single-neuron online weight updates, Multi-Layer Perceptrons, Basic RNNs, LSTM gates, and Gated Recurrent Units (GRU).",
       "stats": {
         "topicCount": 5,
-        "finalQuestionCount": 11,
-        "finalTotalMarks": 85,
-        "totalQuestionCount": 21
+        "finalQuestionCount": 13,
+        "finalTotalMarks": 113,
+        "totalQuestionCount": 23
       }
     },
     {
@@ -172,9 +172,9 @@
       "summary": "Static vs stream mining, epsilon-deficient synopsis guarantees, Sticky Sampling, Lossy Counting, Space-Saving, sliding windows, and Hoeffding Trees.",
       "stats": {
         "topicCount": 5,
-        "finalQuestionCount": 10,
-        "finalTotalMarks": 195,
-        "totalQuestionCount": 33
+        "finalQuestionCount": 12,
+        "finalTotalMarks": 233,
+        "totalQuestionCount": 35
       }
     },
     {
@@ -191,9 +191,9 @@
       "summary": "Hyperlink ranking via HITS (root/base set sampling and hub/authority iteration) and PageRank (stochastic matrices, dead ends, spider traps, and sum invariance).",
       "stats": {
         "topicCount": 2,
-        "finalQuestionCount": 9,
-        "finalTotalMarks": 110,
-        "totalQuestionCount": 19
+        "finalQuestionCount": 10,
+        "finalTotalMarks": 118,
+        "totalQuestionCount": 20
       }
     },
     {
@@ -211,9 +211,9 @@
       "summary": "Node and graph similarity (shortest path, hitting time, commute time, Personalized PageRank, MCS, GED), graph partitioning, and GNN architectures (MPNN, GCN, GAT, GraphSAGE, RecGNN).",
       "stats": {
         "topicCount": 4,
-        "finalQuestionCount": 5,
-        "finalTotalMarks": 80,
-        "totalQuestionCount": 6
+        "finalQuestionCount": 6,
+        "finalTotalMarks": 95,
+        "totalQuestionCount": 7
       }
     },
     {
@@ -462,7 +462,7 @@
         }
       ],
       "stats": {
-        "finalCount": 10,
+        "finalCount": 11,
         "finalYears": [
           2018,
           2019,
@@ -471,13 +471,14 @@
           2022,
           2023,
           2024,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 47,
+        "finalMarks": 53,
         "inclassCount": 1,
         "homeworkCount": 6,
         "sisterCount": 3,
-        "totalQuestions": 20,
+        "totalQuestions": 21,
         "heatScore": 0.823
       }
     },
@@ -496,7 +497,7 @@
         }
       ],
       "stats": {
-        "finalCount": 11,
+        "finalCount": 12,
         "finalYears": [
           2017,
           2018,
@@ -506,13 +507,14 @@
           2022,
           2023,
           2024,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 100,
+        "finalMarks": 119,
         "inclassCount": 1,
         "homeworkCount": 6,
         "sisterCount": 3,
-        "totalQuestions": 21,
+        "totalQuestions": 22,
         "heatScore": 1.0
       }
     },
@@ -597,7 +599,7 @@
         }
       ],
       "stats": {
-        "finalCount": 10,
+        "finalCount": 11,
         "finalYears": [
           2017,
           2018,
@@ -606,13 +608,14 @@
           2021,
           2023,
           2024,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 62,
+        "finalMarks": 74,
         "inclassCount": 1,
         "homeworkCount": 12,
         "sisterCount": 3,
-        "totalQuestions": 26,
+        "totalQuestions": 27,
         "heatScore": 0.919
       }
     },
@@ -631,15 +634,16 @@
         }
       ],
       "stats": {
-        "finalCount": 1,
+        "finalCount": 2,
         "finalYears": [
-          2021
+          2021,
+          2026
         ],
-        "finalMarks": 14,
+        "finalMarks": 26,
         "inclassCount": 1,
         "homeworkCount": 3,
         "sisterCount": 1,
-        "totalQuestions": 6,
+        "totalQuestions": 7,
         "heatScore": 0.147
       }
     },
@@ -908,19 +912,20 @@
         }
       ],
       "stats": {
-        "finalCount": 7,
+        "finalCount": 8,
         "finalYears": [
           2017,
           2019,
           2020,
           2022,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 35,
+        "finalMarks": 39,
         "inclassCount": 1,
         "homeworkCount": 5,
         "sisterCount": 3,
-        "totalQuestions": 16,
+        "totalQuestions": 17,
         "heatScore": 0.596
       }
     },
@@ -1025,7 +1030,7 @@
         }
       ],
       "stats": {
-        "finalCount": 8,
+        "finalCount": 9,
         "finalYears": [
           2017,
           2018,
@@ -1034,13 +1039,14 @@
           2021,
           2022,
           2023,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 118,
+        "finalMarks": 127,
         "inclassCount": 0,
         "homeworkCount": 2,
         "sisterCount": 2,
-        "totalQuestions": 12,
+        "totalQuestions": 13,
         "heatScore": 0.783
       }
     },
@@ -1096,20 +1102,21 @@
         }
       ],
       "stats": {
-        "finalCount": 8,
+        "finalCount": 10,
         "finalYears": [
           2019,
           2020,
           2022,
           2023,
           2024,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 24,
+        "finalMarks": 29,
         "inclassCount": 3,
         "homeworkCount": 5,
         "sisterCount": 2,
-        "totalQuestions": 18,
+        "totalQuestions": 20,
         "heatScore": 0.679
       }
     },
@@ -1128,17 +1135,18 @@
         }
       ],
       "stats": {
-        "finalCount": 3,
+        "finalCount": 4,
         "finalYears": [
           2019,
           2020,
-          2022
+          2022,
+          2026
         ],
-        "finalMarks": 32,
+        "finalMarks": 38,
         "inclassCount": 1,
         "homeworkCount": 1,
         "sisterCount": 2,
-        "totalQuestions": 7,
+        "totalQuestions": 8,
         "heatScore": 0.291
       }
     },
@@ -1157,18 +1165,19 @@
         }
       ],
       "stats": {
-        "finalCount": 4,
+        "finalCount": 5,
         "finalYears": [
           2018,
           2020,
           2022,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 10,
+        "finalMarks": 16,
         "inclassCount": 0,
         "homeworkCount": 2,
         "sisterCount": 1,
-        "totalQuestions": 7,
+        "totalQuestions": 8,
         "heatScore": 0.298
       }
     },
@@ -1419,18 +1428,19 @@
         }
       ],
       "stats": {
-        "finalCount": 4,
+        "finalCount": 5,
         "finalYears": [
           2017,
           2019,
           2021,
-          2024
+          2024,
+          2026
         ],
-        "finalMarks": 62,
+        "finalMarks": 92,
         "inclassCount": 1,
         "homeworkCount": 9,
         "sisterCount": 1,
-        "totalQuestions": 15,
+        "totalQuestions": 16,
         "heatScore": 0.504
       }
     },
@@ -1449,17 +1459,18 @@
         }
       ],
       "stats": {
-        "finalCount": 3,
+        "finalCount": 4,
         "finalYears": [
           2017,
           2019,
-          2022
+          2022,
+          2026
         ],
-        "finalMarks": 39,
+        "finalMarks": 43,
         "inclassCount": 0,
         "homeworkCount": 0,
         "sisterCount": 1,
-        "totalQuestions": 4,
+        "totalQuestions": 5,
         "heatScore": 0.274
       }
     },
@@ -1478,18 +1489,19 @@
         }
       ],
       "stats": {
-        "finalCount": 5,
+        "finalCount": 6,
         "finalYears": [
           2021,
           2023,
           2024,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 30,
+        "finalMarks": 38,
         "inclassCount": 1,
         "homeworkCount": 5,
         "sisterCount": 2,
-        "totalQuestions": 13,
+        "totalQuestions": 14,
         "heatScore": 0.457
       }
     },
@@ -1513,7 +1525,7 @@
         }
       ],
       "stats": {
-        "finalCount": 9,
+        "finalCount": 10,
         "finalYears": [
           2017,
           2018,
@@ -1521,13 +1533,14 @@
           2021,
           2023,
           2024,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 77,
+        "finalMarks": 85,
         "inclassCount": 1,
         "homeworkCount": 3,
         "sisterCount": 2,
-        "totalQuestions": 15,
+        "totalQuestions": 16,
         "heatScore": 0.791
       }
     },
@@ -1546,18 +1559,19 @@
         }
       ],
       "stats": {
-        "finalCount": 5,
+        "finalCount": 6,
         "finalYears": [
           2022,
           2023,
           2024,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 6,
+        "finalMarks": 30,
         "inclassCount": 1,
         "homeworkCount": 0,
         "sisterCount": 0,
-        "totalQuestions": 6,
+        "totalQuestions": 7,
         "heatScore": 0.353
       }
     },
@@ -1601,18 +1615,19 @@
         }
       ],
       "stats": {
-        "finalCount": 4,
+        "finalCount": 5,
         "finalYears": [
           2022,
           2023,
           2024,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 6,
+        "finalMarks": 8,
         "inclassCount": 1,
         "homeworkCount": 0,
         "sisterCount": 0,
-        "totalQuestions": 5,
+        "totalQuestions": 6,
         "heatScore": 0.289
       }
     },
@@ -1631,18 +1646,19 @@
         }
       ],
       "stats": {
-        "finalCount": 4,
+        "finalCount": 5,
         "finalYears": [
           2022,
           2023,
           2024,
-          2025
+          2025,
+          2026
         ],
-        "finalMarks": 58,
+        "finalMarks": 60,
         "inclassCount": 1,
         "homeworkCount": 0,
         "sisterCount": 0,
-        "totalQuestions": 5,
+        "totalQuestions": 6,
         "heatScore": 0.4
       }
     },
@@ -12105,6 +12121,20 @@
   ],
   "sets": [
     {
+      "id": "exam-2026-fall",
+      "year": 2026,
+      "semester": "2026 Fall",
+      "category": "final",
+      "course": "COMP5331",
+      "title": "2026 Fall Final Exam",
+      "shortTitle": "2026F Final",
+      "questionPdf": "Exams/2026Fall/2026Fall_Exam_Reconstructed.pdf",
+      "solutionPdf": "Exams/2026Fall/2026Fall_Solution.pdf",
+      "originalQuestionPdf": null,
+      "originalSolutionPdf": "Exams/Original/2026Fall Solution.pdf",
+      "notes": "200 marks total (2 hours 30 minutes): Part A contains 6 structured questions (Q1-Q4 worth 25 marks each, Q5-Q6 worth 30 marks each, 160 marks total) and Part B contains 8 multiple-choice questions (Q7-Q14 worth 5 marks each, 40 marks total; answers E, D, B, D, C, D, B, B are on the last solution page, question text not yet available). Every Part A question repeats an earlier paper: Q1 = 2020F Q1, Q2 = 2021F Q2, Q3 = 2020F Q6, Q4 = 2021F Q7(a)(b) + 2017F Q7(b), Q5 = 2022F Q7, Q6 = 2019F Q10. Question paper reconstructed from those original stems; no original question paper PDF exists."
+    },
+    {
       "id": "inclass-2026-fall-ex01",
       "year": 2026,
       "semester": "2026 Fall",
@@ -12694,6 +12724,383 @@
     }
   ],
   "questions": [
+    {
+      "id": "exam-2026-fall-q1",
+      "setId": "exam-2026-fall",
+      "year": 2026,
+      "semester": "2026 Fall",
+      "category": "final",
+      "course": "COMP5331",
+      "code": "Q1",
+      "label": "2026F Final Q1",
+      "title": "Recursive Conditional FP-Trees & Original FP-Tree Reconstruction",
+      "marks": 25,
+      "format": "mixed",
+      "questionPdf": "Exams/2026Fall/2026Fall_Exam_Reconstructed.pdf",
+      "questionStartPage": 1,
+      "questionEndPage": 2,
+      "solutionPdf": "Exams/2026Fall/2026Fall_Solution.pdf",
+      "solutionStartPage": 1,
+      "solutionEndPage": 3,
+      "topicIds": [
+        "T08",
+        "T07"
+      ],
+      "primaryTopicId": "T08",
+      "slideLinks": [
+        {
+          "deckId": "L03",
+          "startPage": 1,
+          "endPage": 22,
+          "label": "L03 FP-Tree p.1-22"
+        },
+        {
+          "deckId": "L03",
+          "startPage": 23,
+          "endPage": 45,
+          "label": "L03 FP-Tree p.23-45"
+        }
+      ],
+      "subparts": [
+        {
+          "part": "(a)",
+          "summary": "Continue FP-growth from the given conditional FP-tree on {b} (support threshold 3) to list all deeper conditional FP-trees involving {b} and their itemset supports.",
+          "topicIds": [
+            "T08"
+          ]
+        },
+        {
+          "part": "(b)",
+          "summary": "Determine whether the original FP-tree can be uniquely reconstructed from single-item counts and co-occurrence constraints, and draw the original FP-tree.",
+          "topicIds": [
+            "T07",
+            "T08"
+          ]
+        }
+      ],
+      "summary": "Tests recursive conditional FP-tree generation starting from a conditional FP-tree on {b} and reconstructing the full original FP-tree from item and pair support constraints. Repeats 2020 Fall Q1 verbatim.",
+      "errata": null,
+      "originalQuestionPdf": null,
+      "originalSolutionPdf": "Exams/Original/2026Fall Solution.pdf"
+    },
+    {
+      "id": "exam-2026-fall-q2",
+      "setId": "exam-2026-fall",
+      "year": 2026,
+      "semester": "2026 Fall",
+      "category": "final",
+      "course": "COMP5331",
+      "code": "Q2",
+      "label": "2026F Final Q2",
+      "title": "Polythetic Divisive Clustering with Group Average Linkage",
+      "marks": 25,
+      "format": "calculation",
+      "questionPdf": "Exams/2026Fall/2026Fall_Exam_Reconstructed.pdf",
+      "questionStartPage": 2,
+      "questionEndPage": 2,
+      "solutionPdf": "Exams/2026Fall/2026Fall_Solution.pdf",
+      "solutionStartPage": 4,
+      "solutionEndPage": 5,
+      "topicIds": [
+        "T12",
+        "T11"
+      ],
+      "primaryTopicId": "T12",
+      "slideLinks": [
+        {
+          "deckId": "L04",
+          "startPage": 39,
+          "endPage": 40,
+          "label": "L04 Dendrogram p.39-40"
+        },
+        {
+          "deckId": "L04",
+          "startPage": 45,
+          "endPage": 59,
+          "label": "L04 Dendrogram p.45-59"
+        }
+      ],
+      "subparts": [],
+      "summary": "Applies top-down polythetic divisive clustering under group average dissimilarity to split 7 points into two clusters {1, 2, 3} and {4, 5, 6, 7} step by step. Repeats 2021 Fall Q2.",
+      "errata": null,
+      "originalQuestionPdf": null,
+      "originalSolutionPdf": "Exams/Original/2026Fall Solution.pdf"
+    },
+    {
+      "id": "exam-2026-fall-q3",
+      "setId": "exam-2026-fall",
+      "year": 2026,
+      "semester": "2026 Fall",
+      "category": "final",
+      "course": "COMP5331",
+      "code": "Q3",
+      "label": "2026F Final Q3",
+      "title": "Linear SVM QP Formulation, Tanh Neuron Training & NN vs RNN",
+      "marks": 25,
+      "format": "mixed",
+      "questionPdf": "Exams/2026Fall/2026Fall_Exam_Reconstructed.pdf",
+      "questionStartPage": 3,
+      "questionEndPage": 4,
+      "solutionPdf": "Exams/2026Fall/2026Fall_Solution.pdf",
+      "solutionStartPage": 6,
+      "solutionEndPage": 8,
+      "topicIds": [
+        "T28",
+        "T25",
+        "T27",
+        "T29"
+      ],
+      "primaryTopicId": "T28",
+      "slideLinks": [
+        {
+          "deckId": "L09",
+          "startPage": 1,
+          "endPage": 18,
+          "label": "L09 SVM p.1-18"
+        },
+        {
+          "deckId": "L10",
+          "startPage": 11,
+          "endPage": 26,
+          "label": "L10 NN p.11-26"
+        },
+        {
+          "deckId": "L11",
+          "startPage": 1,
+          "endPage": 10,
+          "label": "L11 RNN p.1-10"
+        }
+      ],
+      "subparts": [
+        {
+          "part": "(a)",
+          "summary": "Transform categorical target labels (Yes/No) into numeric values (+1/-1) for SVM and neural network training.",
+          "topicIds": [
+            "T25",
+            "T28"
+          ]
+        },
+        {
+          "part": "(b)",
+          "summary": "Formulate the hard-margin linear SVM quadratic programming objective and 8 linear inequality constraints.",
+          "topicIds": [
+            "T25"
+          ]
+        },
+        {
+          "part": "(c)",
+          "summary": "Execute 6 online weight-update iterations for a single neuron with hyperbolic tangent (tanh) activation and learning rate 0.5.",
+          "topicIds": [
+            "T28",
+            "T27"
+          ]
+        },
+        {
+          "part": "(d)",
+          "summary": "Explain the record-independence limitation of traditional neural networks compared with recurrent neural networks.",
+          "topicIds": [
+            "T29"
+          ]
+        }
+      ],
+      "summary": "Combines +/-1 target encoding, linear SVM quadratic programming formulation, six-step online weight updates for a tanh single neuron, and the record-independence limitation of feedforward neural networks versus RNNs. Repeats 2020 Fall Q6 verbatim.",
+      "errata": "The official solution repeats the 2020 Fall misprints: in (b) constraint 7 for tuple g=(9, 9, No) reads '-9w1 - 7w2 - b >= 1' instead of '-9w1 - 9w2 - b >= 1', and in (c) iteration 1 prints '13w1 + 13w1 + b' instead of '13w1 + 13w2 + b'.",
+      "originalQuestionPdf": null,
+      "originalSolutionPdf": "Exams/Original/2026Fall Solution.pdf"
+    },
+    {
+      "id": "exam-2026-fall-q4",
+      "setId": "exam-2026-fall",
+      "year": 2026,
+      "semester": "2026 Fall",
+      "category": "final",
+      "course": "COMP5331",
+      "code": "Q4",
+      "label": "2026F Final Q4",
+      "title": "Stochastic Matrix, HITS Root/Base Set & Hoeffding Tree Split Test",
+      "marks": 25,
+      "format": "calculation",
+      "questionPdf": "Exams/2026Fall/2026Fall_Exam_Reconstructed.pdf",
+      "questionStartPage": 4,
+      "questionEndPage": 6,
+      "solutionPdf": "Exams/2026Fall/2026Fall_Solution.pdf",
+      "solutionStartPage": 9,
+      "solutionEndPage": 11,
+      "topicIds": [
+        "T39",
+        "T21",
+        "T41",
+        "T40"
+      ],
+      "primaryTopicId": "T39",
+      "slideLinks": [
+        {
+          "deckId": "L15",
+          "startPage": 1,
+          "endPage": 29,
+          "label": "L15 WebDB p.1-29"
+        },
+        {
+          "deckId": "L14",
+          "startPage": 1,
+          "endPage": 24,
+          "label": "L14 OtherDataStream p.1-24"
+        },
+        {
+          "deckId": "L08",
+          "startPage": 1,
+          "endPage": 15,
+          "label": "L08 Classification p.1-15"
+        }
+      ],
+      "subparts": [
+        {
+          "part": "(a)",
+          "summary": "Derive the 3x3 column-stochastic matrix from a given 3-site adjacency matrix.",
+          "topicIds": [
+            "T41"
+          ]
+        },
+        {
+          "part": "(b)",
+          "summary": "Determine the HITS query root set and expanded base set across 9 linked webpages for query terms 'Raymond' and 'Wong'.",
+          "topicIds": [
+            "T40"
+          ]
+        },
+        {
+          "part": "(c)",
+          "summary": "Update Hoeffding Tree root node counts after a new stream tuple arrives, compute Hoeffding bound epsilon, state the split condition, calculate ID3 Gain for Race, and decide whether to split.",
+          "topicIds": [
+            "T39",
+            "T21"
+          ]
+        }
+      ],
+      "summary": "Combines column-stochastic matrix derivation and HITS root/base-set sampling (2021 Fall Q7(a)(b), originally CSIT5210 Q6) with the Hoeffding Tree split test on a stream of 120 records (2017 Fall Q7(b), originally the CSIT5210 mock exam Q2).",
+      "errata": null,
+      "originalQuestionPdf": null,
+      "originalSolutionPdf": "Exams/Original/2026Fall Solution.pdf"
+    },
+    {
+      "id": "exam-2026-fall-q5",
+      "setId": "exam-2026-fall",
+      "year": 2026,
+      "semester": "2026 Fall",
+      "category": "final",
+      "course": "COMP5331",
+      "code": "Q5",
+      "label": "2026F Final Q5",
+      "title": "Directed Graph Random Walks & 1-Layer GCN Embedding Update",
+      "marks": 30,
+      "format": "calculation",
+      "questionPdf": "Exams/2026Fall/2026Fall_Exam_Reconstructed.pdf",
+      "questionStartPage": 7,
+      "questionEndPage": 9,
+      "solutionPdf": "Exams/2026Fall/2026Fall_Solution.pdf",
+      "solutionStartPage": 12,
+      "solutionEndPage": 16,
+      "topicIds": [
+        "T42",
+        "T45",
+        "T44",
+        "T27"
+      ],
+      "primaryTopicId": "T45",
+      "slideLinks": [
+        {
+          "deckId": "L16",
+          "startPage": 1,
+          "endPage": 15,
+          "label": "L16 Graph p.1-15"
+        },
+        {
+          "deckId": "L17",
+          "startPage": 10,
+          "endPage": 50,
+          "label": "L17 GNN p.10-50"
+        }
+      ],
+      "subparts": [
+        {
+          "part": "(a)",
+          "summary": "Build the 7x7 column-stochastic transition matrix for the directed graph.",
+          "topicIds": [
+            "T42"
+          ]
+        },
+        {
+          "part": "(b)",
+          "summary": "Compute bounded (walk length <= 3) hitting time from node a to node e.",
+          "topicIds": [
+            "T42"
+          ]
+        },
+        {
+          "part": "(c)",
+          "summary": "Compute bounded (walk length <= 3) commute time between node a and node e.",
+          "topicIds": [
+            "T42"
+          ]
+        },
+        {
+          "part": "(d)",
+          "summary": "Compute initial Euclidean vertex embedding distance between nodes a and e.",
+          "topicIds": [
+            "T42"
+          ]
+        },
+        {
+          "part": "(e)",
+          "summary": "Select the GCN equation among 3 GNN models, compute 1-layer updated vectors xa and xe, and find their updated Euclidean distance.",
+          "topicIds": [
+            "T45",
+            "T44",
+            "T27"
+          ]
+        }
+      ],
+      "summary": "Evaluates random-walk stochastic matrix, hitting/commute times, and 1-layer Graph Convolutional Network (GCN) neighborhood aggregation and embedding distance on a 7-node directed graph. Repeats 2022 Fall Q7 verbatim.",
+      "errata": null,
+      "originalQuestionPdf": null,
+      "originalSolutionPdf": "Exams/Original/2026Fall Solution.pdf"
+    },
+    {
+      "id": "exam-2026-fall-q6",
+      "setId": "exam-2026-fall",
+      "year": 2026,
+      "semester": "2026 Fall",
+      "category": "final",
+      "course": "COMP5331",
+      "code": "Q6",
+      "label": "2026F Final Q6",
+      "title": "Sliding-Window Space-Saving Memory Budget & Relative Error",
+      "marks": 30,
+      "format": "calculation",
+      "questionPdf": "Exams/2026Fall/2026Fall_Exam_Reconstructed.pdf",
+      "questionStartPage": 10,
+      "questionEndPage": 11,
+      "solutionPdf": "Exams/2026Fall/2026Fall_Solution.pdf",
+      "solutionStartPage": 17,
+      "solutionEndPage": 17,
+      "topicIds": [
+        "T38"
+      ],
+      "primaryTopicId": "T38",
+      "slideLinks": [
+        {
+          "deckId": "L13",
+          "startPage": 37,
+          "endPage": 46,
+          "label": "L13 DataStream p.37-46"
+        }
+      ],
+      "subparts": [],
+      "summary": "Calculates the maximum number of counters per batch summary and the worst-case error bound when running Space-Saving across 4 sliding-window batches within a 4096-byte memory budget. Repeats 2019 Fall Q10 (Version 1).",
+      "errata": null,
+      "originalQuestionPdf": null,
+      "originalSolutionPdf": "Exams/Original/2026Fall Solution.pdf"
+    },
     {
       "id": "inclass-2026-fall-ex01-q1",
       "setId": "inclass-2026-fall-ex01",

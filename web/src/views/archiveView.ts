@@ -1,5 +1,5 @@
 import type { ArchiveTab, QuestionItem } from '../types/course';
-import { escapeHtml, formatCategoryLabel, repo } from '../data/repository';
+import { escapeHtml, FINAL_COUNT, formatCategoryLabel, repo } from '../data/repository';
 import { selectArchiveQuestion, state } from '../state/store';
 import { navigateToExplorer, navigateToSlide, updateHash } from '../state/router';
 import { mountPdfReaderPane } from '../components/pdfReaderPane';
@@ -428,7 +428,7 @@ function buildTopicMatrixHtml(): string {
             <strong>${escapeHtml(t.title)}</strong>
             <div class="meta-line" style="margin:2px 0 0">${escapeHtml(ch ? ch.code + ' · ' + ch.shortTitle : '')}</div>
           </td>
-          <td class="tabular cell-chip" data-label="Finals">${t.stats.finalYears.length}/9 yrs (${t.stats.finalMarks}m)</td>
+          <td class="tabular cell-chip" data-label="Finals">${t.stats.finalYears.length}/${FINAL_COUNT} yrs (${t.stats.finalMarks}m)</td>
           <td class="tabular cell-chip">${t.stats.totalQuestions} Qs</td>
           <td class="cell-actions">
             <div class="toolbar-group">

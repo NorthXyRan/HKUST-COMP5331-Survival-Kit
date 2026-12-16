@@ -1,6 +1,7 @@
 import * as d3 from 'd3';
 import type { Chapter, QuestionItem, TopicEdge, TopicNode } from '../types/course';
 import { graphScaleFloor } from '../components/viewport';
+import { FINAL_COUNT } from '../data/repository';
 import {
   GraphCamera,
   boxOf,
@@ -309,7 +310,7 @@ export class KnowledgeGraphRenderer {
           shortLabel: cleanShort.length > 26 ? `${cleanShort.slice(0, 24)}…` : cleanShort,
           metaText:
             yearHits > 0
-              ? `Tested in ${yearHits}/9 finals (${t.stats.finalMarks} marks) · ${t.stats.totalQuestions} questions`
+              ? `Tested in ${yearHits}/${FINAL_COUNT} finals (${t.stats.finalMarks} marks) · ${t.stats.totalQuestions} questions`
               : `${t.stats.totalQuestions} homework / in-class questions`,
           baseColor: chColor,
           radius: r,
@@ -346,7 +347,7 @@ export class KnowledgeGraphRenderer {
           chapterId: cid,
           title: t.title,
           shortLabel: t.shortBridgeLabel || t.title.split(' ')[0],
-          metaText: `Links ${targets.length} chapters · Tested in ${yearHits}/9 finals (${t.stats.finalMarks} marks)`,
+          metaText: `Links ${targets.length} chapters · Tested in ${yearHits}/${FINAL_COUNT} finals (${t.stats.finalMarks} marks)`,
           baseColor: chColor,
           radius: 12,
           heatScore: t.stats.heatScore,

@@ -1,6 +1,7 @@
 import * as d3 from 'd3';
 import type { Chapter, QuestionItem, TopicEdge, TopicNode } from '../types/course';
 import { graphScaleFloor } from '../components/viewport';
+import { FINAL_COUNT } from '../data/repository';
 import {
   GraphCamera,
   boxOf,
@@ -335,7 +336,7 @@ export class CombinedOverviewRenderer {
           label,
           badge: label,
           tooltipTitle: t.title,
-          tooltipMeta: `Tested in ${t.stats.finalYears.length}/9 finals · ${t.stats.totalQuestions} questions`,
+          tooltipMeta: `Tested in ${t.stats.finalYears.length}/${FINAL_COUNT} finals · ${t.stats.totalQuestions} questions`,
           color: hub.color,
           radius: r,
           heat: t.stats.heatScore,
